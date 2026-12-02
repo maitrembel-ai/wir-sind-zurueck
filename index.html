@@ -382,7 +382,7 @@ button{font-family:var(--font);color:var(--ink);cursor:pointer}
       <button class="btn" id="m-settings">Settings<small>Sound · graphics · controls</small></button>
       <button class="btn" id="m-about">How to Play<small>Controls · about</small></button>
     </div>
-    <div class="ver">WSZ · v1.0</div>
+    <div class="ver">WSZ · v1.0 · built 2026-12-02 21:20</div>
   </div>
 
   <div id="scr-campaign" class="screen hidden">
@@ -28029,6 +28029,7 @@ ${sections}
 })(window.WSZ);
 
 </script>
+<button id="pwa-update" style="display:none;bottom:calc(72px + env(safe-area-inset-bottom,0px));position:fixed;right:calc(14px + env(safe-area-inset-right,0px));z-index:40;padding:9px 14px;font:700 12px/1 var(--font);letter-spacing:.2em;text-transform:uppercase;color:#ebe5cd;background:linear-gradient(180deg,rgba(110,92,46,.95),rgba(64,52,24,.95));border:1px solid rgba(214,198,142,.4);border-radius:2px;cursor:pointer">New version — tap to update</button>
 <button id="pwa-install" style="display:none;position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px));z-index:40;padding:9px 14px;font:700 12px/1 var(--font);letter-spacing:.2em;text-transform:uppercase;color:#ebe5cd;background:linear-gradient(180deg,rgba(110,92,46,.95),rgba(64,52,24,.95));border:1px solid rgba(214,198,142,.4);border-radius:2px;cursor:pointer">Install app</button>
 <script>/* PWA: offline cache + install button (shown on the main menu when the browser offers installation) */
 (function () {
@@ -28037,7 +28038,22 @@ ${sections}
   addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ev = e; });
   addEventListener('appinstalled', function () { ev = null; b.style.display = 'none'; });
   b.addEventListener('click', function () { if (!ev) return; ev.prompt(); ev.userChoice.finally(function () { ev = null; b.style.display = 'none'; }); });
-  setInterval(function () { var m = document.getElementById('scr-menu'); b.style.display = ev && m && !m.classList.contains('hidden') ? 'block' : 'none'; }, 700);
+  // an installed app can stay in memory for days: look for a newer build and offer it on the main menu (never in a battle)
+  var BUILD = 'a6cd835aca', upd = null, u = document.getElementById('pwa-update');
+  function check() {
+    fetch('version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
+      if (v && v.build && v.build !== BUILD) upd = v.build;
+    }).catch(function () { });
+  }
+  addEventListener('load', check);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+  setInterval(check, 30 * 60 * 1000);
+  u.addEventListener('click', function () { location.reload(); });
+  setInterval(function () {
+    var m = document.getElementById('scr-menu'), onMenu = m && !m.classList.contains('hidden');
+    b.style.display = ev && onMenu ? 'block' : 'none';
+    u.style.display = upd && onMenu ? 'block' : 'none';
+  }, 700);
 })();
 </script>
 </body>
