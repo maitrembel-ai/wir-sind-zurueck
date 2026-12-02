@@ -1,5 +1,5 @@
-// Wir sind zurück! service worker — build 66243f4206
-const CACHE = 'wsz-66243f4206';
+// Wir sind zurück! service worker — build 7893598b28
+const CACHE = 'wsz-7893598b28';
 const FILES = ["./","./index.html","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png"];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
