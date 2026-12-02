@@ -382,7 +382,7 @@ button{font-family:var(--font);color:var(--ink);cursor:pointer}
       <button class="btn" id="m-settings">Settings<small>Sound · graphics · controls</small></button>
       <button class="btn" id="m-about">How to Play<small>Controls · about</small></button>
     </div>
-    <div class="ver">WSZ · v1.0 · built 2026-12-02 21:20</div>
+    <div class="ver">WSZ · v1.0 · built 2026-12-02 23:17</div>
   </div>
 
   <div id="scr-campaign" class="screen hidden">
@@ -3445,6 +3445,12 @@ WSZ.SPLASH_IMG =
     trench: sv('<path d="M3 20 L8 15 L13 20 L18 15 L23 20 L29 14"/><path d="M3 26h26"/><path d="M22 4 L28 10"/><path d="M25 7 L18 14"/>'),
     wire: sv(
       '<path d="M6 8v18M26 8v18"/><path d="M6 11 C10 7 12 15 16 11 C20 7 22 15 26 11"/><path d="M6 19 C10 15 12 23 16 19 C20 15 22 23 26 19"/><path d="M10 9l1 2M20 9l1 2M13 17l1 2M23 17l1 2"/>'
+    ),
+    support: sv(
+      '<path d="M4 24 H12"/><path d="M8 20 V28"/><path d="M12 22 L27 9"/><path d="M14 24 L28 14" stroke-dasharray="2 3"/><circle cx="26" cy="9" r="3"/>'
+    ),
+    observe: sv(
+      '<circle cx="9" cy="21" r="6"/><circle cx="23" cy="21" r="6"/><path d="M5 16 L8 7 H13 L14 16"/><path d="M27 16 L24 7 H19 L18 16"/><path d="M14 13 H18"/>'
     ),
     footbridge: sv(
       '<path d="M2 24 C6 21 9 27 13 24 C17 21 20 27 24 24 C27 22 29 25 30 24"/><path d="M3 15 H29"/><path d="M3 19 H29"/><path d="M8 15v4M14 15v4M20 15v4M26 15v4"/><path d="M5 15 V10 M27 15 V10 M5 10 Q16 14 27 10"/>'
@@ -6728,6 +6734,15 @@ WSZ.SPLASH_IMG =
   // fuel of the player's vehicles: tiles of movement on a full tank (towing uses 25% more). The enemy's fuel is not modelled.
   const FUEL = { tank: 200, apc: 240, recon: 280, truck: 320, arty: 260 };
   WSZ.FUEL = FUEL;
+  // sniper team "Observe": every enemy within its sight range is marked for dur seconds, hidden ones too; then cd seconds to wait
+  const OBSERVE = { dur: 20, cd: 60 };
+  WSZ.OBSERVE = OBSERVE;
+  // manoeuvre. crossArc: two lines of fire at least this far apart (rad) make a crossfire, counted over crossWin seconds.
+  // flankArc / rearArc: fire from beyond these angles off a unit's front is flank / rear fire (infantry and guns; vehicles use their armour arcs).
+  // fixSupp: suppression at which infantry and gun crews are fixed: they cannot move or turn to a new threat.
+  const MAN = { crossArc: 1.2, crossWin: 6, flankArc: 1.05, rearArc: 2.36, fixSupp: 55 };
+  WSZ.MAN = MAN;
+  const manStats = () => ({ flank: 0, rear: 0, fixedKills: 0, crossKills: 0, combined: 0, crossfire: 0, fixed: 0, tankAlone: 0, bonus: 0 });
   const canDig = u => !u.stat && !u.garrison && (u.inf || u.gun || (u.veh && u.d.move === 'track' && u.d.cls !== 'truck'));
   WSZ.canDig = canDig;
   // reinforcement prices (credits) for the reserve panel
@@ -6767,6 +6782,8 @@ WSZ.SPLASH_IMG =
       this.proj = [];
       this.planes = [];
       this.smokes = [];
+      // last known positions of enemies our observers marked (unit id → {x, y}), see trackKnown
+      this.known = new Map();
       this.zones = [];
       this.visSources = [];
       this.fx = new WSZ.FX(this);
@@ -6783,7 +6800,7 @@ WSZ.SPLASH_IMG =
       this.whens = [];
       this.listeners = {};
       this.abilities = {};
-      this.stats = { killsInf: 0, killsVeh: 0, killsGun: 0, killsBunker: 0, lostInf: 0, lostVeh: 0, lostGun: 0, shots: 0 };
+      this.stats = { killsInf: 0, killsVeh: 0, killsGun: 0, killsBunker: 0, lostInf: 0, lostVeh: 0, lostGun: 0, shots: 0, man: manStats() };
       this.depot = null;
       this.intensity = 0;
       this.combatHeat = 0;
@@ -6822,6 +6839,7 @@ WSZ.SPLASH_IMG =
       this.incomeT = 0;
       this.aar = { events: [], samples: [] };
       this.tgtSeq = 0;
+      this.teamSeq = 0; // team drill groups (u.team): ours from mixed move orders, the enemy's from his attack waves
       this.aarT = 0;
       this.setupDone = false;
       this.saveWanted = null;
@@ -7108,11 +7126,20 @@ WSZ.SPLASH_IMG =
       p = p || {};
       units = units.filter(u => this.alive(u) && u.side === PLAYER);
       if (!units.length) return;
+      // a new order ends the team drill of these units; a move of infantry and armour together starts a new team
+      for (const u of units) {
+        u.team = 0;
+        u.drillHold = false;
+      }
       if (type === 'move' || type === 'amove') {
         const pts = this.formation(units, p.x, p.y);
         units.forEach((u, i) => {
           if (!u.stat) this.issueMove(u, pts[i][0], pts[i][1], type);
         });
+        if (units.some(u => u.inf) && units.some(u => u.veh && u.d.cls !== 'truck')) {
+          const id = ++this.teamSeq;
+          for (const u of units) if (!u.stat) u.team = id;
+        }
       } else if (type === 'attack') {
         units.forEach(u => {
           u.order = { type: 'attack', target: p.target, repath: 0 };
@@ -7249,6 +7276,30 @@ WSZ.SPLASH_IMG =
             u.target = null;
           }
         });
+      } else if (type === 'support') {
+        // support by fire: halt and keep the area under fire, first at enemies seen in it, else at the area itself
+        let set = 0,
+          far = 0;
+        for (const u of units) {
+          if (u.stat || u.supplyMax || this.isArtyUnit(u)) continue;
+          const armed = u.weps.some(ws => ws.w.kind === 'bullet' || (ws.w.he && ws.w.he.r >= 0.8)) || (u.inf && u.men.some(m => m.w && m.w.kind === 'bullet'));
+          if (!armed) continue;
+          if (Math.hypot(p.x - u.x, p.y - u.y) > this.maxRange(u) + 1) {
+            far++;
+            continue;
+          }
+          u.order = { type: 'support', x: p.x, y: p.y, r: 3 };
+          u.path = null;
+          u.target = null;
+          u.digForce = false;
+          set++;
+        }
+        if (far) this.notice(`${far} unit${far > 1 ? 's are' : ' is'} out of range for support by fire — move closer first`);
+        if (!set) return;
+      } else if (type === 'observe') {
+        let done = 0;
+        for (const u of units) if (u.d.sniper && this.observe(u)) done++;
+        if (!done) return;
       } else if (type === 'resupply') {
         // go to a supply truck (the one clicked, else the nearest with supplies) and wait there until full
         let sent = 0;
@@ -7532,11 +7583,17 @@ WSZ.SPLASH_IMG =
       if (this.aiT <= 0) {
         this.aiT = 0.5;
         this.updateAI();
+        this.etT = (this.etT || 0) - 0.5;
+        if (this.etT <= 0) {
+          this.etT = 2;
+          this.updateEnemyTeams();
+        }
       }
       this.supT -= dt;
       if (this.supT <= 0) {
         this.supT = 0.5;
         this.updateSupply(0.5);
+        this.updateTeams();
       }
       for (const k in this.abilities) {
         const a = this.abilities[k];
@@ -7598,8 +7655,11 @@ WSZ.SPLASH_IMG =
         u.pinned = false;
         return;
       } // aboard a truck: rides along
-      u.supp = Math.max(0, u.supp - dt * (u.supp > 60 ? 7 : 13));
-      u.pinned = u.inf && u.supp > 55;
+      // under crossfire a unit recovers from suppression at half the rate
+      u.supp = Math.max(0, u.supp - dt * (u.supp > 60 ? 7 : 13) * (this.inCrossfire(u) ? 0.5 : 1));
+      const wasPinned = u.pinned;
+      u.pinned = u.inf && u.supp > MAN.fixSupp;
+      if (u.pinned && !wasPinned) this.onFixed(u);
       if (u.recoil > 0) u.recoil = Math.max(0, u.recoil - dt * 5);
       if (u.burning > 0) {
         u.burning -= dt;
@@ -7725,7 +7785,7 @@ WSZ.SPLASH_IMG =
               }
             }
           }
-        } else if (o.type === 'barrage' || o.type === 'minefire' || o.type === 'smokefire') {
+        } else if (o.type === 'barrage' || o.type === 'minefire' || o.type === 'smokefire' || o.type === 'support') {
           /* handled in combat */
         } else if (o.type === 'build') {
           const st = o.site;
@@ -7745,7 +7805,7 @@ WSZ.SPLASH_IMG =
         }
       }
       // movement
-      if (u.path && u.immob <= 0 && !u.garrison) {
+      if (u.path && u.immob <= 0 && !u.garrison && !u.drillHold) {
         const arrived = this.followPath(u, dt, speedMul);
         if (arrived) {
           u.path = null;
@@ -8238,6 +8298,7 @@ WSZ.SPLASH_IMG =
         }
         let sc = eff * 10 - d * 0.8;
         if (e === u.lastAttacker) sc += 4;
+        if (u.helpId === e.id && this.time < (u.helpT || 0)) sc += 6; // it attacks a member of our team: cover them first
         if (e.d.cls === 'gun' || e.d.cls === 'tank') sc += 2;
         if (u.target === e) sc += 3;
         if (sc > bs) {
@@ -8264,6 +8325,7 @@ WSZ.SPLASH_IMG =
         if (u.acqT <= 0) {
           u.acqT = 0.45 + Math.random() * 0.35;
           if (u.holdFire || (o && o.type === 'move')) u.target = null;
+          else if (o && o.type === 'support') u.target = this.supportTarget(u, o);
           else u.target = this.acquire(u);
         }
       }
@@ -8313,7 +8375,7 @@ WSZ.SPLASH_IMG =
       if (t) {
         aimX = t.x;
         aimY = t.y;
-      } else if (o && (o.type === 'barrage' || o.type === 'minefire' || o.type === 'smokefire')) {
+      } else if (o && (o.type === 'barrage' || o.type === 'minefire' || o.type === 'smokefire' || o.type === 'support')) {
         aimX = o.x;
         aimY = o.y;
       } else if (planAim) {
@@ -8327,6 +8389,9 @@ WSZ.SPLASH_IMG =
         aimX = cbAim.x;
         aimY = cbAim.y;
       }
+      // infantry turns its front toward what it fights, dug-in infantry slowly; a fixed unit hardly turns at all
+      if (u.inf && aimX != null && !u.moving && !u.garrison)
+        u.a = U.turnToward(u.a, Math.atan2(aimY - u.y, aimX - u.x), (this.isFixed(u) ? 0.12 : u.entrench > 0 ? 0.35 : 0.9) * dt);
       // turret / hull aim
       if (!u.inf && !u.stat) {
         if (aimX != null) {
@@ -8334,7 +8399,7 @@ WSZ.SPLASH_IMG =
           if (d.tturn) u.ta = U.turnToward(u.ta, ang, d.tturn * dt);
           else if ((d.hullGun || d.traverse != null) && !u.moving && u.immob <= 0) {
             const tr = d.hullGun ? 0.05 : d.traverse;
-            if (Math.abs(U.angDiff(u.a, ang)) > tr * 0.8) u.a = U.turnToward(u.a, ang, (d.turn || 1) * dt * 0.8);
+            if (Math.abs(U.angDiff(u.a, ang)) > tr * 0.8) u.a = U.turnToward(u.a, ang, (d.turn || 1) * dt * 0.8 * (this.isFixed(u) ? 0.25 : 1));
             u.ta = U.clamp(U.angDiff(u.a, ang), -tr, tr) + u.a;
           } else u.ta = d.hullGun ? u.a : u.ta;
           if (!d.tturn && !d.traverse && !d.hullGun) u.ta = ang;
@@ -8370,7 +8435,14 @@ WSZ.SPLASH_IMG =
           continue;
         }
         if (ws.cd > 0) continue;
-        if (!t && !cbAim && !planAim && !(o && o.type === 'barrage' && (w.kind === 'arty' || w.kind === 'rocket' || (w.he && w.he.r >= 1)))) continue;
+        if (
+          !t &&
+          !cbAim &&
+          !planAim &&
+          !(o && o.type === 'barrage' && (w.kind === 'arty' || w.kind === 'rocket' || (w.he && w.he.r >= 1))) &&
+          !(o && o.type === 'support' && (w.kind === 'bullet' || (w.kind === 'shell' && w.he && w.he.r >= 0.8)))
+        )
+          continue;
         if (u.ammo <= 0 && u.ammoMax > 0 && w.main) continue;
         if (w.kind === 'arty' || w.kind === 'rocket') {
           if (dist > w.range || dist < (w.minRange || 0)) continue;
@@ -8386,7 +8458,12 @@ WSZ.SPLASH_IMG =
         if (w.kind === 'bullet' && t && !u.stat && !w.mg && u.moving && u.veh) {
         }
         // fire
-        if (o && o.type === 'barrage' && !t) {
+        const sbf = o && o.type === 'support' && !t;
+        if (sbf) {
+          // support by fire with no visible target: machine guns spray the area, the main gun drops HE into it
+          if (w.kind === 'bullet') for (let k = 0; k < Math.min(3, w.burst || 1); k++) this.areaBurst(u, w, this.muzzleOf(u, null), o);
+          else this.fireGround(u, ws, o.x + rand(-o.r, o.r) * 0.6, o.y + rand(-o.r, o.r) * 0.6);
+        } else if (o && o.type === 'barrage' && !t) {
           this.fireGround(u, ws, o.x, o.y);
         } else if (planAim && !t) {
           this.fireGround(u, ws, planAim.x, planAim.y, 0.6);
@@ -8402,7 +8479,7 @@ WSZ.SPLASH_IMG =
         } else this.fireRound(u, ws, t, null, true);
         // automatic fire missions (observed targets, counter-battery) need ranging and corrections between rounds
         const fm = (w.kind === 'arty' || w.kind === 'rocket') && !(o && o.type === 'barrage') && !planAim ? (cbAim && !t ? 1.6 : 2.4) : 1;
-        ws.cd = w.reload * rand(0.9, 1.1) * (u.moving && w.main ? 1.4 : 1) * fm;
+        ws.cd = w.reload * rand(0.9, 1.1) * (u.moving && w.main ? 1.4 : 1) * fm * (sbf && w.kind !== 'bullet' ? 1.6 : 1);
         if (w.main && u.ammoMax > 0) u.ammo = Math.max(0, u.ammo - (w.kind === 'rocket' ? 1 : 1));
       }
       // infantry soldiers
@@ -8467,7 +8544,291 @@ WSZ.SPLASH_IMG =
           at.cd = at.w.reload;
           at.ammo--;
         }
+      } else if (u.inf && o && o.type === 'support' && !u.carrier) {
+        // support by fire with no visible target: rifles and machine guns keep the area under fire
+        for (const s of u.men) {
+          if (!s.alive || !s.w || s.w.kind !== 'bullet') continue;
+          if (s.cd > 0) {
+            s.cd -= dt * (u.pinned ? 0.5 : 1) * (1 + u.rank * 0.06);
+            continue;
+          }
+          if (u.ammo <= 0 || (s.w.setup && u.setupT < s.w.setup)) continue;
+          if (Math.hypot(o.x - s.x, o.y - s.y) > s.w.range) continue;
+          for (let k = 0; k < Math.min(4, s.w.burst || 1); k++) this.areaBurst(u, s.w, this.muzzleOf(u, s), o);
+          s.cd = s.w.reload * rand(1.0, 1.4);
+          if (Math.random() < 0.25) u.ammo = Math.max(0, u.ammo - 1);
+        }
       }
+    }
+    // ---------------------------------------------------------------- combined arms: team drill
+    // Infantry and armour that move together as one team (u.team): the tanks never get more than 5 tiles ahead of the
+    // infantry, and before woods or a town they wait until the infantry is ahead of them (overwatch). If the infantry
+    // has stopped or is fixed, the tanks go on. An attacker of one member becomes the first target of the others.
+    updateTeams() {
+      const teams = new Map();
+      for (const u of this.units) {
+        if (u.dead || !u.team || u.carrier) continue;
+        if (!u.order || (u.order.type !== 'move' && u.order.type !== 'amove')) {
+          u.drillHold = false;
+          continue;
+        }
+        let tm = teams.get(u.team);
+        if (!tm) {
+          tm = { inf: [], arm: [] };
+          teams.set(u.team, tm);
+        }
+        if (u.inf) tm.inf.push(u);
+        else if (u.veh && u.d.cls !== 'truck') tm.arm.push(u);
+      }
+      for (const tm of teams.values()) {
+        const all = tm.inf.concat(tm.arm);
+        // mutual support
+        for (const v of all)
+          if (this.time - v.lastHit < 3 && this.alive(v.lastAttacker) && v.lastAttacker.side !== v.side)
+            for (const w of all)
+              if (w !== v) {
+                w.helpId = v.lastAttacker.id;
+                w.helpT = this.time + 6;
+              }
+        const free = () => {
+          for (const v of tm.arm) v.drillHold = false;
+        };
+        if (!tm.inf.length || !tm.arm.length) {
+          free();
+          continue;
+        }
+        let cx = 0,
+          cy = 0,
+          gx = 0,
+          gy = 0;
+        for (const v of all) {
+          cx += v.x;
+          cy += v.y;
+          gx += v.order.x;
+          gy += v.order.y;
+        }
+        cx /= all.length;
+        cy /= all.length;
+        gx /= all.length;
+        gy /= all.length;
+        const L = Math.hypot(gx - cx, gy - cy);
+        const movingInf = tm.inf.filter(v => v.path && !this.isFixed(v));
+        if (L < 2 || !movingInf.length) {
+          free();
+          continue;
+        }
+        const dx = (gx - cx) / L,
+          dy = (gy - cy) / L,
+          proj = v => (v.x - cx) * dx + (v.y - cy) * dy;
+        let front = -1e9,
+          mid = 0;
+        for (const v of tm.inf) {
+          const p = proj(v);
+          front = Math.max(front, p);
+          mid += p / tm.inf.length;
+        }
+        for (const v of tm.arm) {
+          const p = proj(v);
+          v.drillHold = p > mid + 5 || (p > front - 1.5 && this.closedAhead(v, 3));
+        }
+      }
+    }
+    // The enemy's attack waves fight as combined-arms teams. Units that attack together toward the same place form a team
+    // (team drill above). On first contact a team of 3 or more splits once: a fire base (MG teams, guns, the nearer half of
+    // the rifle squads and half of the tanks) supports by fire on our nearest unit, the rest moves to its flank and assaults.
+    updateEnemyTeams() {
+      const att = this.units.filter(
+        u => !u.dead && u.side === ENEMY && u.ai && u.ai.mode === 'attack' && !u.stat && !u.carrier && !u.d.sniper && !this.isArtyUnit(u) && u.d.cls !== 'truck'
+      );
+      for (const u of att) {
+        if (u.team) continue;
+        const mates = att.filter(
+          v => !v.team && Math.hypot(v.x - u.x, v.y - u.y) < 7 && Math.hypot((v.ai.tx || v.x) - (u.ai.tx || u.x), (v.ai.ty || v.y) - (u.ai.ty || u.y)) < 8
+        );
+        if (mates.length >= 2) {
+          const id = ++this.teamSeq;
+          for (const v of mates) v.team = id;
+        }
+      }
+      const teams = new Map();
+      for (const u of att) if (u.team && !u.ai.split) teams.set(u.team, (teams.get(u.team) || []).concat(u));
+      for (const L of teams.values()) {
+        if (L.length < 3) continue;
+        let cx = 0,
+          cy = 0;
+        for (const v of L) {
+          cx += v.x / L.length;
+          cy += v.y / L.length;
+        }
+        let tgt = null,
+          bd = 11;
+        for (const e of this.units) {
+          if (e.dead || e.side !== PLAYER || e.carrier || this.time - e.seenT[ENEMY] > 2) continue;
+          const dd = Math.hypot(e.x - cx, e.y - cy);
+          if (dd < bd) {
+            bd = dd;
+            tgt = e;
+          }
+        }
+        if (!tgt) continue;
+        const near = L.slice().sort((a, b) => Math.hypot(a.x - tgt.x, a.y - tgt.y) - Math.hypot(b.x - tgt.x, b.y - tgt.y));
+        const mgs = near.filter(v => v.gun || /mg|maxim/i.test(v.d.key || '')),
+          inf = near.filter(v => v.inf && !mgs.includes(v)),
+          arm = near.filter(v => v.veh);
+        const fire = mgs.concat(inf.slice(0, Math.ceil(inf.length / 2)), arm.slice(0, Math.floor(arm.length / 2)));
+        const move = L.filter(v => !fire.includes(v));
+        if (!fire.length || !move.length) continue;
+        // the flank point: 7 tiles to one side of the contact, on the side with firm ground and more woods for cover
+        const dx = tgt.x - cx,
+          dy = tgt.y - cy,
+          D = Math.hypot(dx, dy) || 1,
+          px = -dy / D,
+          py = dx / D;
+        let F = null,
+          fs = -1e9;
+        for (const s of [1, -1]) {
+          const fx = tgt.x + px * s * 7 - (dx / D) * 1.5,
+            fy = tgt.y + py * s * 7 - (dy / D) * 1.5;
+          const p = this.map.nearestPassable(U.clamp(fx | 0, 2, this.map.w - 3), U.clamp(fy | 0, 2, this.map.h - 3), move.some(v => v.veh) ? 'track' : 'inf');
+          if (!p) continue;
+          let sc = 0;
+          for (let oy = -2; oy <= 2; oy++)
+            for (let ox = -2; ox <= 2; ox++) if (this.map.inb(p[0] + ox, p[1] + oy) && this.map.treeAt[this.map.idx(p[0] + ox, p[1] + oy)] > 0) sc++;
+          sc -= Math.hypot(p[0] - fx, p[1] - fy) * 2;
+          if (sc > fs) {
+            fs = sc;
+            F = [p[0] + 0.5, p[1] + 0.5];
+          }
+        }
+        if (!F) continue;
+        for (const v of fire) {
+          v.ai.split = 'fire';
+          v.ai.sbfUntil = this.time + 50;
+          v.ai.sbfAt = [tgt.x, tgt.y];
+          // out of range: first move up to weapon range, then support by fire
+          const R = this.maxRange(v) - 1,
+            dd = Math.hypot(tgt.x - v.x, tgt.y - v.y);
+          if (dd > R && R > 2) {
+            const k = (dd - R) / dd;
+            v.order = { type: 'move', x: v.x + (tgt.x - v.x) * k, y: v.y + (tgt.y - v.y) * k };
+            this.pathTo(v, v.order.x, v.order.y);
+          } else {
+            v.order = { type: 'support', x: tgt.x, y: tgt.y, r: 3 };
+            v.path = null;
+          }
+        }
+        for (const v of move) {
+          v.ai.split = 'move';
+          v.ai.man = { fx: F[0], fy: F[1], tx: tgt.x, ty: tgt.y, phase: 'flank', until: this.time + 45 };
+          v.order = { type: 'move', x: F[0], y: F[1] };
+          this.pathTo(v, F[0], F[1]);
+        }
+        this.logEvent('enemy', `Enemy attack group splits: ${fire.length} support by fire, ${move.length} move to the flank`, cx, cy);
+      }
+    }
+    // woods, a town or a building within n tiles ahead of a moving unit
+    closedAhead(u, n) {
+      const M = this.map,
+        a = u.path?.[u.pi] ? Math.atan2(u.path[u.pi][1] - u.y, u.path[u.pi][0] - u.x) : u.a;
+      for (let d = 1; d <= n; d++) {
+        const x = (u.x + Math.cos(a) * d) | 0,
+          y = (u.y + Math.sin(a) * d) | 0;
+        if (!M.inb(x, y)) break;
+        const i = M.idx(x, y);
+        if (M.treeAt[i] > 0 || M.bldAt[i] || M.terrain[i] === T.TOWN) return true;
+      }
+      return false;
+    }
+    // ---------------------------------------------------------------- manoeuvre: direction of fire, crossfire, fixing
+    // one bearing per shooting unit, kept for MAN.crossWin seconds: what a crossfire is made of
+    noteFire(t, src) {
+      if (!src || !t || t.dead || src === t) return;
+      const now = this.time,
+        a = +Math.atan2(src.y - t.y, src.x - t.x).toFixed(3);
+      const L = (t.fireDirs || []).filter(f => now - f.t < MAN.crossWin && f.id !== src.id);
+      L.push({ id: src.id, a, t: now, k: src.veh ? 'v' : 'i', s: src.side });
+      if (L.length > 8) L.shift();
+      t.fireDirs = L;
+      if (src.side === PLAYER && t.side === ENEMY && !this.demo && now - (t.xfT ?? -99) > 30 && this.inCrossfire(t)) {
+        t.xfT = now;
+        this.stats.man = this.stats.man || manStats();
+        this.stats.man.crossfire++;
+        this.floaters.push({ x: t.x, y: t.y, text: 'CROSSFIRE', t: now, col: '#ff9a60' });
+      }
+    }
+    // fire from two directions at least MAN.crossArc apart in the last MAN.crossWin seconds
+    inCrossfire(t) {
+      const L = t.fireDirs;
+      if (!L || L.length < 2) return false;
+      const now = this.time;
+      for (let i = 0; i < L.length; i++) {
+        if (now - L[i].t > MAN.crossWin) continue;
+        for (let j = i + 1; j < L.length; j++) if (now - L[j].t <= MAN.crossWin && Math.abs(U.angDiff(L[i].a, L[j].a)) >= MAN.crossArc) return true;
+      }
+      return false;
+    }
+    // 0 front, 1 flank, 2 rear: where (x, y) lies against the way t faces. Vehicles use the arcs of their armour.
+    aspect(t, x, y) {
+      const rel = Math.abs(U.angDiff(t.a, Math.atan2(y - t.y, x - t.x)));
+      if (t.veh) return rel < 0.8 ? 0 : rel > 2.35 ? 2 : 1;
+      return rel < MAN.flankArc ? 0 : rel > MAN.rearArc ? 2 : 1;
+    }
+    // infantry and gun crews under heavy fire are fixed: they cannot move off and hardly turn to a new threat
+    isFixed(u) {
+      return (u.inf || u.gun) && !u.dead && u.supp > MAN.fixSupp;
+    }
+    onFixed(u) {
+      if (u.side !== ENEMY || this.demo || !u.lastAttacker || u.lastAttacker.side !== PLAYER || this.time - (u.fixT ?? -99) < 30) return;
+      u.fixT = this.time;
+      this.stats.man = this.stats.man || manStats();
+      this.stats.man.fixed++;
+      this.floaters.push({ x: u.x, y: u.y, text: 'FIXED', t: this.time, col: '#9fd4ff' });
+    }
+    // how much a burst suppresses: cover, flank and rear fire, crossfire, and a unit ordered to support by fire
+    suppMul(t, src, x, y) {
+      const asp = t.garrison ? 0 : this.aspect(t, x, y);
+      const cover = t.garrison ? 0.5 : t.entrench ? (asp ? 0.85 : 0.6) : 1;
+      return cover * (asp === 2 ? 1.6 : asp === 1 ? 1.3 : 1) * (this.inCrossfire(t) ? 1.6 : 1) * (src?.order?.type === 'support' ? 1.5 : 1);
+    }
+    // support by fire without a visible target: a burst into the area, suppression on every enemy near where it lands
+    areaBurst(u, w, mz, o) {
+      const a = rand(0, 6.28),
+        r = Math.sqrt(Math.random()) * o.r,
+        x = o.x + Math.cos(a) * r,
+        y = o.y + Math.sin(a) * r;
+      u.lastFire = this.time;
+      this.stats.shots++;
+      const vis = u.side === PLAYER || u.seen.de;
+      if (vis && Math.random() < Math.max(0.25, w.tracer || 0))
+        this.fx.tracer(mz[0], mz[1], mz[2], x, y, 0.02, u.side === PLAYER ? 'rgba(255,214,140,0.95)' : 'rgba(255,170,120,0.95)');
+      if (vis && Math.random() < 0.4) this.fx.puff(x, y, 0.02);
+      this.unitsNear(x, y, 1.8, e => {
+        if (e.dead || e.side === u.side || !(e.inf || e.gun) || Math.hypot(e.x - x, e.y - y) > 1.8) return;
+        e.supp = Math.min(100, e.supp + (w.supp || 4) * 0.9 * this.suppMul(e, u, mz[0], mz[1]));
+        e.lastHit = this.time;
+        e.lastAttacker = u;
+        this.noteFire(e, u);
+        if (Math.random() < 0.05 * (w.acc || 0.5)) {
+          const m = U.pick(e.men.filter(k => k.alive));
+          if (m) this.damageMan(e, m, w.dmg * 0.7, u);
+        }
+      });
+    }
+    // support by fire: the best enemy seen inside the area; an enemy close by in self-defence; else none (area fire)
+    supportTarget(u, o) {
+      let best = null,
+        bd = 1e9;
+      this.unitsNear(o.x, o.y, o.r + 1.5, e => {
+        if (e.dead || e.side === u.side || this.time - e.seenT[u.side] > 1) return;
+        const dd = Math.hypot(e.x - o.x, e.y - o.y);
+        if (dd <= o.r + 1 && dd < bd && this.effectiveness(u, e) > 0.05) {
+          bd = dd;
+          best = e;
+        }
+      });
+      if (best) return best;
+      const near = this.acquire(u);
+      return near && Math.hypot(near.x - u.x, near.y - u.y) < 6 ? near : null;
     }
     muzzleOf(u, s) {
       if (s) {
@@ -8504,8 +8865,11 @@ WSZ.SPLASH_IMG =
       if (t.inf || t.gun) {
         if (t.garrison) p *= t.garrison.cover * (t.garrison.ruined ? 1.3 : 1);
         else {
-          if (t.entrench > 0) p *= t.gun ? (t.entrench >= 2 ? 0.55 : 0.72) : t.entrench >= 2 ? 0.38 : 0.5;
-          p *= t.inTrench ? Math.min(0.5, this.map.coverAt(t.x, t.y)) : this.map.coverAt(t.x, t.y);
+          // fire from the flank runs along the position and around the cover: half of the cover counts; from the rear none
+          const asp = this.aspect(t, s ? s.x : u.x, s ? s.y : u.y),
+            ex = asp === 2 ? 0 : asp === 1 ? 0.5 : 1;
+          if (t.entrench > 0) p *= (t.gun ? (t.entrench >= 2 ? 0.55 : 0.72) : t.entrench >= 2 ? 0.38 : 0.5) ** ex;
+          p *= (t.inTrench ? Math.min(0.5, this.map.coverAt(t.x, t.y)) : this.map.coverAt(t.x, t.y)) ** ex;
         }
       } else if (t.veh && this.map.treeAt[this.map.idx(t.x | 0, t.y | 0)]) p *= 0.8;
       if (!t.inf && !t.gun && t.entrench > 0) p *= t.entrench >= 2 ? 0.68 : 0.86; // hull-down
@@ -8545,6 +8909,7 @@ WSZ.SPLASH_IMG =
         }
       }
       const dist = Math.hypot(vx - mz[0], vy - mz[1]);
+      this.noteFire(t, u);
       if (w.kind === 'bullet') {
         let p = this.hitChance(u, w, t, dist, s);
         let hit = Math.random() < p;
@@ -8560,7 +8925,7 @@ WSZ.SPLASH_IMG =
           if (vv) this.damageMan(t, vv, w.dmg * rand(0.7, 1.3), u);
         }
         if (t.inf || t.gun) {
-          t.supp = Math.min(100, t.supp + w.supp * (hit ? 1.2 : 0.8) * (t.garrison ? 0.5 : t.entrench ? 0.6 : 1));
+          t.supp = Math.min(100, t.supp + w.supp * (hit ? 1.2 : 0.8) * this.suppMul(t, u, mz[0], mz[1]));
           t.lastHit = this.time;
           t.lastAttacker = u;
         }
@@ -8821,6 +9186,43 @@ WSZ.SPLASH_IMG =
         }
       }
     }
+    // a kill earned by manoeuvre pays more: from the flank or rear, on a fixed enemy, in a crossfire, by infantry and armour together
+    manoeuvreBonus(u, src) {
+      if (!this.stats.man) this.stats.man = manStats();
+      const M = this.stats.man,
+        now = this.time;
+      const asp = u.garrison ? 0 : this.aspect(u, src.x, src.y);
+      const fixed = u.inf || u.gun ? u.supp > MAN.fixSupp : u.immob > 0;
+      const kinds = new Set((u.fireDirs || []).filter(f => now - f.t < 10 && f.s === PLAYER).map(f => f.k));
+      let k = 0;
+      const why = [];
+      if (asp === 2) {
+        k += 0.75;
+        M.rear++;
+        why.push('rear');
+      } else if (asp === 1) {
+        k += 0.5;
+        M.flank++;
+        why.push('flank');
+      }
+      if (fixed) {
+        k += 0.25;
+        M.fixedKills++;
+        why.push('fixed');
+      }
+      if (this.inCrossfire(u)) {
+        k += 0.25;
+        M.crossKills++;
+        why.push('crossfire');
+      }
+      if (kinds.has('i') && kinds.has('v')) {
+        k += 0.25;
+        M.combined++;
+        why.push('combined arms');
+      }
+      if (!k) return;
+      M.bonus += this.earn(Math.round(this.bounty(u) * Math.min(1, k)), u.x, u.y + 0.7, 'manoeuvre', why[0]);
+    }
     killUnit(u, src) {
       if (u.dead) return;
       u.dead = true;
@@ -8861,6 +9263,18 @@ WSZ.SPLASH_IMG =
       }
       if (side === ENEMY && this.isArtyUnit(u) && !this.demo) this.emit('notice', 'Enemy battery silenced');
       if (side === ENEMY && !this.demo) this.earn(this.bounty(u), u.x, u.y, 'kill');
+      if (side === ENEMY && !this.demo && src && src.side === PLAYER) this.manoeuvreBonus(u, src);
+      // a tank lost with no friendly infantry near it: the after-action review counts these
+      if (side === PLAYER && !this.demo && u.d.cls === 'tank') {
+        let inf = false;
+        this.unitsNear(u.x, u.y, 7, e => {
+          if (!inf && !e.dead && e.side === PLAYER && e.inf && Math.hypot(e.x - u.x, e.y - u.y) < 6) inf = true;
+        });
+        if (!inf) {
+          this.stats.man = this.stats.man || manStats();
+          this.stats.man.tankAlone++;
+        }
+      }
       if (!this.demo && (side === PLAYER ? true : (u.veh || u.stat || this.isArtyUnit(u)) && u.d.cls !== 'truck'))
         this.logEvent(side === PLAYER ? 'loss' : 'kill', u.d.short + (side === PLAYER ? ' lost' : ' destroyed'), u.x, u.y);
       if (side === PLAYER) {
@@ -9190,7 +9604,12 @@ WSZ.SPLASH_IMG =
           if (this.time < u.revealT) seen = true;
           u.seen[side] = seen;
           if (seen) u.seenT[side] = this.time;
+          if (side === PLAYER) this.trackKnown(u, seen);
         }
+      }
+      for (const id of this.known.keys()) {
+        const u = this.byId.get(id);
+        if (!u || u.dead) this.known.delete(id);
       }
       // fog for rendering (player)
       const FG = this.fog;
@@ -9199,6 +9618,13 @@ WSZ.SPLASH_IMG =
         FG[i] = force ? target : U.lerp(FG[i], target, 0.55);
       }
       this.fogDirty = true;
+    }
+    // An enemy our observers mark (seen inside the observation area) leaves a target mark at its position.
+    // The mark stays when the enemy goes out of sight, and goes away when the enemy moves from that position.
+    trackKnown(u, seen) {
+      const k = this.known.get(u.id);
+      if (seen && !u.garrison && !u.carrier && this.obsAt(PLAYER, u.x, u.y)) this.known.set(u.id, { x: u.x, y: u.y });
+      else if (k && (u.garrison || u.carrier || Math.hypot(u.x - k.x, u.y - k.y) > 1.2)) this.known.delete(u.id);
     }
     castSight(ox, oy, R, V, ownB, air) {
       const m = this.map,
@@ -9342,6 +9768,41 @@ WSZ.SPLASH_IMG =
         }
       }
     }
+    // A sniper team scans its sector from a halt: every enemy within its sight range is marked for OBSERVE.dur seconds,
+    // also hidden ones (in woods, buildings, dug in). What it marks, the howitzers may fire at. Snipers see more than line troops.
+    observe(u) {
+      if (!this.alive(u) || !u.d.sniper) return false;
+      if (this.swimming(u)) {
+        this.notice('A sniper team cannot observe while it swims');
+        return false;
+      }
+      if ((u.obsCd || 0) > this.time) {
+        this.notice(`${u.d.short}: observe ready again in ${Math.ceil(u.obsCd - this.time)} s`);
+        return false;
+      }
+      const R = u.d.sight,
+        until = this.time + OBSERVE.dur;
+      u.path = null;
+      u.order = null;
+      u.moving = false;
+      u.obsUntil = until;
+      u.obsCd = this.time + OBSERVE.cd;
+      this.visSources.push({ side: u.side, x: u.x, y: u.y, r: R, until });
+      let n = 0;
+      for (const e of this.units) {
+        if (e.dead || e.side === u.side || e.carrier || Math.hypot(e.x - u.x, e.y - u.y) > R) continue;
+        e.revealT = Math.max(e.revealT, until);
+        n++;
+      }
+      this.computeVis();
+      if (u.side === PLAYER) {
+        AU().play('ui_ability');
+        this.msg(u.d.short, n ? `${n} enemy position${n > 1 ? 's' : ''} marked within ${R} tiles for ${OBSERVE.dur} seconds.` : 'No enemy within sight.', {
+          side: PLAYER
+        });
+      }
+      return true;
+    }
     // a unit in open water (not on a bridge or a footbridge): only sniper teams get there, swimming
     swimming(u) {
       if (u.veh) return false;
@@ -9446,6 +9907,41 @@ WSZ.SPLASH_IMG =
           }
           continue;
         }
+        // a fixed enemy goes to ground: it stops (a fire base keeps firing), and takes up its task again when the fire lifts
+        if (this.isFixed(u) && ai.mode !== 'hold') {
+          if (!(u.order && u.order.type === 'support')) {
+            u.path = null;
+            u.order = null;
+          }
+          continue;
+        }
+        // an attack group split on contact: the fire base supports by fire, the flanking element moves round and assaults
+        if (ai.mode === 'attack' && (ai.split === 'fire' || ai.split === 'move')) {
+          if (ai.split === 'fire') {
+            if (u.order && u.order.type === 'move' && !u.path) {
+              u.order = { type: 'support', x: ai.sbfAt[0], y: ai.sbfAt[1], r: 3 };
+              u.path = null;
+            }
+            if (this.time > ai.sbfUntil || !u.order || (u.order.type !== 'support' && u.order.type !== 'move')) {
+              u.order = null;
+              ai.split = 'done';
+            }
+            continue;
+          }
+          const m = ai.man;
+          if (m.phase === 'flank') {
+            if (Math.hypot(m.fx - u.x, m.fy - u.y) < 2.5 || this.time > m.until || !u.path) {
+              m.phase = 'assault';
+              m.until = this.time + 40;
+              u.order = { type: 'amove', x: m.tx, y: m.ty };
+              this.pathTo(u, m.tx, m.ty);
+            }
+          } else if (!u.order || this.time > m.until) {
+            u.order = null;
+            ai.split = 'done'; // back to the route of the attack
+          }
+          continue;
+        }
         if (ai.mode === 'attack') {
           if (!u.order) {
             const dd = Math.hypot(ai.tx - u.x, ai.ty - u.y);
@@ -9511,6 +10007,7 @@ WSZ.SPLASH_IMG =
         }
         // hold
         if (u.inf && u.garrison) continue;
+        if (this.isFixed(u)) continue; // fixed by fire: it stays where it is
         const post = ai.post;
         const dPost = Math.hypot(post[0] - u.x, post[1] - u.y);
         if (
@@ -10360,12 +10857,12 @@ WSZ.SPLASH_IMG =
       return Math.round(((RCOST[t] || 250) * k) / 10) * 10;
     }
     // credits are earned in battle: destroyed enemies, objectives, ground taken and held
-    earn(amount, x, y, why) {
+    earn(amount, x, y, why, label) {
       if (!this.reserve || this.demo || !(amount > 0)) return 0;
       const a = Math.max(5, Math.round((amount * ([1.2, 1, 0.85][this.diff] || 1)) / 5) * 5);
       this.credits += a;
       this.earned += a;
-      if (x != null) this.floaters.push({ x, y, text: '+' + a, t: this.time });
+      if (x != null) this.floaters.push({ x, y, text: `+${a}${label ? ` ${label}` : ''}`, t: this.time, col: label ? '#ffb070' : null });
       this.emit('credits', { a, why });
       return a;
     }
@@ -10714,6 +11211,16 @@ WSZ.SPLASH_IMG =
       const M = this.map,
         b64 = U.b64enc;
       const enc = v => this.encodeVal(v, 0, []);
+      // the game's own lists of sites, breaches and reveals by value: elsewhere their entries are saved as references to these lists
+      const encList = L =>
+        L.map(x => {
+          const o = {};
+          for (const k in x) {
+            const e = this.encodeVal(x[k], 1, [x]);
+            if (e !== undefined) o[k] = e;
+          }
+          return o;
+        });
       const units = this.units.map(u => {
         const o = {};
         for (const k in u) {
@@ -10738,6 +11245,7 @@ WSZ.SPLASH_IMG =
         aarT: this.aarT,
         supT: this.supT,
         tgtSeq: this.tgtSeq,
+        teamSeq: this.teamSeq,
         reserve: this.reserve ? { types: this.reserve.types, calls: this.reserve.calls, pending: this.reserve.pending.map(j => ({ t: j.t, at: j.at })) } : null,
         reserveEntry: this.reserveEntry || null,
         depot: this.depot,
@@ -10750,10 +11258,11 @@ WSZ.SPLASH_IMG =
         timer: this.timerLabel ? { label: this.timerLabel, end: this.timerEnd, key: this.timerKey } : null,
         stats: enc(this.stats),
         once: this._once || {},
+        known: [...this.known].map(([id, k]) => [id, +k.x.toFixed(2), +k.y.toFixed(2)]),
         aar: this.aar,
-        sites: enc(this.sites),
-        breaches: enc(this.breaches),
-        visSources: enc(this.visSources),
+        sites: encList(this.sites),
+        breaches: encList(this.breaches),
+        visSources: encList(this.visSources),
         alerts: enc(this.alerts),
         smokes: enc(this.smokes),
         units,
@@ -10781,6 +11290,7 @@ WSZ.SPLASH_IMG =
       this.time = S.time;
       this.nextId = S.nextId;
       this.tgtSeq = S.tgtSeq || 0;
+      this.teamSeq = S.teamSeq || 0;
       this.siteId = S.siteId || 0;
       this.credits = S.credits;
       this.earned = S.earned;
@@ -10838,15 +11348,17 @@ WSZ.SPLASH_IMG =
       this.abilities = this.decodeVal(S.abilities);
       this.stats = this.decodeVal(S.stats);
       this._once = S.once || {};
+      this.known = new Map((S.known || []).map(([id, x, y]) => [id, { x, y }]));
       this.aar = S.aar || { events: [], samples: [] };
       this.depot = S.depot;
       this.reserveEntry = S.reserveEntry || this.reserveEntry;
       this.playerStart = S.playerStart;
       this.frontDir = S.frontDir;
       this.camStart = S.camStart;
-      this.visSources = this.decodeVal(S.visSources);
-      this.sites = this.decodeVal(S.sites);
-      this.breaches = this.decodeVal(S.breaches);
+      // saves from before 2026-12-02 hold these lists as references that cannot resolve here: drop those entries
+      this.visSources = (this.decodeVal(S.visSources) || []).filter(Boolean);
+      this.sites = (this.decodeVal(S.sites) || []).filter(Boolean);
+      this.breaches = (this.decodeVal(S.breaches) || []).filter(Boolean);
       this.alerts = this.decodeVal(S.alerts);
       this.smokes = this.decodeVal(S.smokes);
       // ---- units: create shells first so references between them resolve
@@ -11836,6 +12348,39 @@ WSZ.SPLASH_IMG =
         }
       };
       for (const st of g.sites) drawSite(st, false);
+      // support by fire: the area our units keep under fire, and a thin line from each of them to it
+      {
+        const done = new Set();
+        for (const u of g.units) {
+          if (u.dead || u.side !== WSZ.PLAYER || !u.order || u.order.type !== 'support') continue;
+          const o = u.order,
+            key = `${Math.round(o.x * 2)}:${Math.round(o.y * 2)}`;
+          ctx.strokeStyle = 'rgba(255,190,90,0.35)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(U.isoX(u.x, u.y), U.isoY(u.x, u.y, 0));
+          ctx.lineTo(U.isoX(o.x, o.y), U.isoY(o.x, o.y, 0));
+          ctx.stroke();
+          ctx.setLineDash([]);
+          if (done.has(key)) continue;
+          done.add(key);
+          this.groundEllipse(ctx, o.x, o.y, o.r, 'rgba(255,190,90,0.9)', 2, 'rgba(255,170,60,0.07)', [6, 4]);
+          const ix = U.isoX(o.x, o.y),
+            iy = U.isoY(o.x, o.y, 0) - o.r * 22.6 - 4;
+          ctx.font = '700 10px Bahnschrift, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(0,0,0,0.65)';
+          ctx.fillText('SUPPORT BY FIRE', ix + 1, iy + 1);
+          ctx.fillStyle = '#ffc890';
+          ctx.fillText('SUPPORT BY FIRE', ix, iy);
+          ctx.textAlign = 'left';
+        }
+      }
+      // sniper teams observing: their observation range while the marks last
+      for (const u of g.units)
+        if (!u.dead && u.side === WSZ.PLAYER && u.d.sniper && (u.obsUntil || 0) > g.time)
+          this.groundEllipse(ctx, u.x, u.y, u.d.sight, 'rgba(150,215,255,0.85)', 2, 'rgba(150,215,255,0.05)', [8, 5]);
       if (this.preview) drawSite(this.preview, true);
       if (this.previewArea)
         this.groundEllipse(ctx, this.previewArea.x, this.previewArea.y, this.previewArea.r, 'rgba(255,190,90,0.85)', 2, 'rgba(255,170,60,0.08)', [6, 4]);
@@ -12258,22 +12803,32 @@ WSZ.SPLASH_IMG =
         }
       }
       // enemies under observation by our forward observers: our howitzers can engage them
-      if (g.units.some(u => !u.dead && u.side === WSZ.PLAYER && g.isArtyUnit(u)))
+      const tgtMark = (x, y, h, col) => {
+        const ix = U.isoX(x, y),
+          iy = U.isoY(x, y, h) - 10 * k;
+        if (!this.inView(ix, iy)) return;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.2 * k;
+        ctx.beginPath();
+        ctx.arc(ix, iy, 3.5 * k, 0, 6.28);
+        ctx.moveTo(ix - 6 * k, iy);
+        ctx.lineTo(ix + 6 * k, iy);
+        ctx.moveTo(ix, iy - 6 * k);
+        ctx.lineTo(ix, iy + 6 * k);
+        ctx.stroke();
+      };
+      if (g.units.some(u => !u.dead && u.side === WSZ.PLAYER && g.isArtyUnit(u))) {
         for (const u of g.units) {
           if (u.dead || u.side === WSZ.PLAYER || !u.seen.de || u.garrison || !g.obsAt(WSZ.PLAYER, u.x, u.y)) continue;
-          const ix = U.isoX(u.x, u.y),
-            iy = U.isoY(u.x, u.y, u.inf ? 0.5 : 0.7) - 10 * k;
-          if (!this.inView(ix, iy)) continue;
-          ctx.strokeStyle = 'rgba(255,170,80,0.9)';
-          ctx.lineWidth = 1.2 * k;
-          ctx.beginPath();
-          ctx.arc(ix, iy, 3.5 * k, 0, 6.28);
-          ctx.moveTo(ix - 6 * k, iy);
-          ctx.lineTo(ix + 6 * k, iy);
-          ctx.moveTo(ix, iy - 6 * k);
-          ctx.lineTo(ix, iy + 6 * k);
-          ctx.stroke();
+          tgtMark(u.x, u.y, u.inf ? 0.5 : 0.7, 'rgba(255,170,80,0.9)');
         }
+        // last known positions of marked enemies now out of sight: the mark stays until the enemy moves from there
+        for (const [id, p] of g.known) {
+          const u = g.byId.get(id);
+          if (!u || u.dead || u.seen.de) continue;
+          tgtMark(p.x, p.y, u.inf ? 0.5 : 0.7, 'rgba(255,170,80,0.55)');
+        }
+      }
       const show = u =>
         g.sel.includes(u) ||
         this.hover === u ||
@@ -12345,7 +12900,7 @@ WSZ.SPLASH_IMG =
         ctx.textAlign = 'center';
         ctx.fillStyle = 'rgba(0,0,0,0.7)';
         ctx.fillText(f.text, ix + k, iy + k);
-        ctx.fillStyle = '#ffd86a';
+        ctx.fillStyle = f.col || '#ffd86a';
         ctx.fillText(f.text, ix, iy);
         ctx.globalAlpha = 1;
         ctx.textAlign = 'left';
@@ -12746,11 +13301,16 @@ WSZ.SPLASH_IMG =
         return;
       }
       if (m === 'barrage') {
-        g.order(sel, 'barrage', w);
+        // B: howitzers fire a barrage, every other unit halts and supports by fire on the area
+        const arty = sel.filter(u => g.isArtyUnit(u)),
+          rest = sel.filter(u => !g.isArtyUnit(u));
+        if (arty.length) g.order(arty, 'barrage', w);
+        if (rest.length) g.order(rest, 'support', w);
         this.r.marker(w.x, w.y, '#ff7050', 'attack');
         this.setMode(null);
         AU().play('ui_order');
-        AU().speak(U.pick(WSZ.ACK.arty));
+        AU().speak(U.pick(arty.length ? WSZ.ACK.arty : ['Support by fire!', 'Keep their heads down!', 'Fire on that position!']));
+        this.app.ui.refreshSel(true);
         return;
       }
       const t = this.pickUnit(sx, sy);
@@ -13169,11 +13729,16 @@ WSZ.SPLASH_IMG =
         const bt = { t: 'trench', w: 'wire', o: 'hedge', m: 'mineat', n: 'mineap' }[lk];
         if (eng) this.setMode(this.mode === 'build:' + bt ? null : 'build:' + bt);
         else if (art && (lk === 'm' || lk === 'n')) this.setMode('mineshell:' + (lk === 'm' ? 'at' : 'ap'));
+        else if (lk === 'o' && g.sel.some(u => u.d.sniper && !u.dead)) {
+          // O without engineers: the sniper teams observe
+          g.order(g.sel, 'observe');
+          this.app.ui.refreshSel(true);
+        }
       } else if (lk === 'f') this.setMode('face');
       else if (lk === 'g') {
         g.order(g.sel, 'unload');
       } else if (lk === 'b') {
-        if (g.sel.some(u => g.isArtyUnit(u) || u.weps.some(ws => ws.w.he && ws.w.he.r >= 1))) this.setMode('barrage');
+        if (g.sel.some(u => !u.dead && !u.stat && !u.supplyMax)) this.setMode('barrage');
       } else if (lk === 'z' || lk === 'x' || lk === 'c' || lk === 'v') {
         const keys = Object.keys(g.abilities);
         const i = 'zxcv'.indexOf(lk);
@@ -25175,13 +25740,25 @@ WSZ.SPLASH_IMG =
       de: 'Assault footbridge',
       en: 'Engineers lay a footbridge across a river or lake (up to 12 tiles): infantry and light guns cross, vehicles cannot — 3 stores. Click the water where it should cross'
     },
+    observe: {
+      icon: 'observe',
+      key: 'O',
+      de: 'Observe',
+      en: 'The sniper team marks every enemy within 13 tiles for 20 seconds, hidden ones too. Your howitzers can fire at what it marks. Ready again after 60 seconds'
+    },
     repairbr: {
       icon: 'repair',
       key: 'Y',
       de: 'Repair bridge',
       en: 'Engineers rebuild a destroyed bridge so vehicles can cross again — 3 stores. Click the bridge'
     },
-    barrage: { icon: 'barrage', key: 'B', de: 'Barrage', en: 'Fire at an area' },
+    barrage: { icon: 'barrage', key: 'B', de: 'Barrage', en: 'Howitzers fire at an area' },
+    support: {
+      icon: 'support',
+      key: 'B',
+      de: 'Support by fire',
+      en: 'Halt and keep an area under fire: enemies seen in it first, else the area itself. It fixes the enemy (suppression +50%) so another element can manoeuvre onto his flank. Fire from two directions is a crossfire: it suppresses much harder'
+    },
     deselect: { icon: 'select', key: '', de: 'Deselect', en: 'Clear selection' }
   };
   const ABHINT = {
@@ -25485,7 +26062,7 @@ WSZ.SPLASH_IMG =
         <b>Right-click / tap</b><span>Move · attack enemy · enter building · repair bridge (engineers) · resupply at a supply truck</span>
         <b>Long press</b><span>Attack-move (touch)</span>
         <b>A · S · H</b><span>Attack-move · Stop · Hold fire</span>
-        <b>E · G · F · B</b><span>Dig in now · Leave building · Face direction · Barrage</span>
+        <b>E · G · F · B</b><span>Dig in now · Leave building · Face direction · Barrage (howitzers) or support by fire (all other units: halt and keep an area under fire)</span>
         <b>Ctrl or Alt + 1–9</b><span>Assign the selection to a group (Alt if your browser uses Ctrl+number for its tabs). 1–9 selects the group, twice centres on it, Shift adds it</span>
         <b>U · G</b><span>Board a truck or half-track · unload it. A truck seats 2 squads and tows 1 gun; MG and sniper teams take half a seat. Right-click boards a half-track; right-click on a supply truck resupplies</span>
         <b>I</b><span>Resupply: go to the nearest supply truck. Vehicles use fuel as they drive; a supply truck or the supply point refuels them. Out of fuel, a vehicle only crawls</span>
@@ -25493,6 +26070,7 @@ WSZ.SPLASH_IMG =
         <b>L · K · R</b><span>Engineers: breach a lane · Howitzers: counter-battery on/off · Reserves panel</span>
         <b>T · W · O · M · N</b><span>Engineers: trench · barbed wire · tank obstacles · AT mines · AP mines. With howitzers selected, M / N fire AT / AP mine shells</span>
         <b>J · Y</b><span>Engineers: assault footbridge across water (infantry only) · repair a destroyed bridge. Every work costs engineering stores; a supply truck refills them</span>
+        <b>O (sniper team)</b><span>Observe: marks every enemy within 13 tiles for 20 seconds, hidden ones too, so your howitzers can fire at them. Ready again after 60 seconds</span>
         <b>Z X C V</b><span>Support abilities (Stuka, artillery, recon, smoke)</span>
         <b>Ctrl+1…9 · 1…9</b><span>Assign / select control groups (double-tap to jump)</span>
         <b>Space</b><span>Pause — orders can still be given</span>
@@ -25500,6 +26078,7 @@ WSZ.SPLASH_IMG =
         <b>Right-drag</b><span>Pan the map</span>
       </div>
       <p>Armour matters: tanks are strongest at the front, weakest at the rear. Infantry in houses, trenches and forests is hard to hit. Hidden guns and bunkers only reveal themselves when they fire or when you get close. Keep your supply truck nearby — it re-arms, refuels, repairs, replaces casualties and refills engineering stores while it stands still. Sniper teams swim across rivers and lakes, but they cannot fire while they swim.</p>
+      <p><b style="color:var(--ink)">Manoeuvre wins.</b> Fix the enemy with a fire base (B: support by fire), then strike his flank with a second element. Infantry and guns hit from the flank lose half of their cover, from the rear all of it. Fire from two directions is a crossfire: it suppresses much harder and the enemy recovers slowly. A fixed enemy cannot move or turn to a new threat. Kills from the flank or rear, on a fixed enemy, in a crossfire, or by infantry and armour together pay extra credits.</p>
       <p style="font-size:12px;color:var(--dim)">All graphics, sounds and music are generated procedurally in your browser. This is a work of fiction set in a real war; it depicts military operations only and contains no political symbols. The real 1941 campaign ended in Soviet victory before Moscow and cost millions of lives.</p>
       <button class="btn primary" id="about-close">Close<small>Back</small></button>`;
       $('about-close').addEventListener('click', () => {
@@ -26744,7 +27323,7 @@ ${sections}
       const t = U.isTouch ? 'tap' : 'click';
       if (m === 'amove') this.modeHint(`Attack-move: ${t} the destination`);
       else if (m === 'face') this.modeHint(`Face: ${t} the direction to face`);
-      else if (m === 'barrage') this.modeHint(`Barrage: ${t} the target area`);
+      else if (m === 'barrage') this.modeHint(`Barrage / support by fire: ${t} the target area`);
       else if (m === 'plantgt') this.modeHint(`Planned target: ${t} the target area — the guns wait there and fire when an enemy is seen inside`);
       else if (m === 'smokefire') this.modeHint(`Smoke mission: ${t} where the smoke should blind the enemy`);
       else if (m === 'breach') this.modeHint(`Breach lane: ${t} the far side of the obstacle — the engineers blow a lane up to 9 tiles long`);
@@ -26985,7 +27564,17 @@ ${sections}
             tags.push([f <= 0 ? 'r' : f < 0.25 ? 'w' : '', f <= 0 ? 'Out of fuel' : `Fuel ${Math.round(f * 100)}%`]);
           }
           if (u0.d.sniper && g.swimming(u0)) tags.push(['w', 'Swimming']);
+          if (u0.d.sniper && u0.side === 'de') {
+            if ((u0.obsUntil || 0) > g.time) tags.push(['g', `Observing ${Math.ceil(u0.obsUntil - g.time)} s`]);
+            else if ((u0.obsCd || 0) > g.time) tags.push(['', `Observe in ${Math.ceil(u0.obsCd - g.time)} s`]);
+            else tags.push(['g', 'Observe ready (O)']);
+          }
           if (u0.order && u0.order.type === 'resupply') tags.push(['g', 'Resupplying …']);
+          if (u0.order && u0.order.type === 'support') tags.push(['w', 'Support by fire']);
+          if (u0.drillHold) tags.push(['w', 'Overwatch — the infantry goes first']);
+          else if (u0.team && u0.order && (u0.order.type === 'move' || u0.order.type === 'amove')) tags.push(['g', 'Moving as a team']);
+          if (g.isFixed(u0)) tags.push(['r', 'Fixed']);
+          if (g.inCrossfire(u0)) tags.push(['r', 'Crossfire!']);
           if (g.isTransport(u0) && u0.side === 'de') {
             const used = g.seatsUsed(u0);
             tags.push([used || u0.towing ? 'g' : '', `Seats ${used}/${u0.d.seats || 0} · Tow ${u0.towing ? 1 : 0}/${u0.d.tow || 0}`]);
@@ -27026,13 +27615,15 @@ ${sections}
       if (sel.some(u => u.garrison)) list.push('unload');
       if (sel.some(u => g.carriable(u)) && g.units.some(t => !t.dead && t.side === 'de' && g.isTransport(t))) list.push('board');
       if (sel.some(u => (u.cargo && u.cargo.length) || u.towing)) list.push('dismount');
-      if (sel.some(u => g.isArtyUnit(u) || u.weps.some(ws => ws.w.he && ws.w.he.r >= 1))) list.push('barrage');
+      if (sel.some(u => g.isArtyUnit(u))) list.push('barrage');
+      if (sel.some(u => !g.isArtyUnit(u) && !u.stat && !u.supplyMax && !u.d.sniper)) list.push('support');
       if (sel.some(u => g.isArtyUnit(u))) list.push('cb', 'plantgt');
       if (sel.some(u => g.isArtyUnit(u) && u.d.move === 'inf')) list.push('smokefire');
       if (sel.some(u => u.d.engineer)) {
         list.push('breach', 'build_trench', 'build_wire', 'build_hedge', 'build_mineat', 'build_mineap', 'build_footbridge');
         if (g.map.bridges.some(b => !b.alive)) list.push('repairbr');
       }
+      if (sel.some(u => u.d.sniper)) list.push('observe');
       if (sel.some(u => !u.stat && !u.supplyMax) && g.units.some(t => !t.dead && t.side === 'de' && t.supplyMax)) list.push('resupply');
       if (sel.some(u => g.isArtyUnit(u) && u.d.move === 'inf')) list.push('shell_at', 'shell_ap');
       if (U.isTouch) list.push('deselect');
@@ -27045,13 +27636,15 @@ ${sections}
         b.innerHTML = (Spr.icons[c.icon] || '') + (c.key && !U.isTouch ? `<span class="hk">${c.key}</span>` : '');
         b.title = `${c.de} · ${c.en}${c.key ? ' (' + c.key + ')' : ''}`;
         const modeOf = k =>
-          k === 'amove' || k === 'face' || k === 'barrage' || k === 'breach' || k === 'plantgt' || k === 'smokefire' || k === 'board' || k === 'repairbr'
-            ? k
-            : k.startsWith('build_')
-              ? 'build:' + k.slice(6)
-              : k.startsWith('shell_')
-                ? 'mineshell:' + k.slice(6)
-                : null;
+          k === 'support'
+            ? 'barrage'
+            : k === 'amove' || k === 'face' || k === 'barrage' || k === 'breach' || k === 'plantgt' || k === 'smokefire' || k === 'board' || k === 'repairbr'
+              ? k
+              : k.startsWith('build_')
+                ? `build:${k.slice(6)}`
+                : k.startsWith('shell_')
+                  ? `mineshell:${k.slice(6)}`
+                  : null;
         if (modeOf(k)) b.dataset.mode = modeOf(k);
         if (k === 'holdfire' && sel.every(u => u.holdFire)) b.classList.add('on');
         if (k === 'cb' && sel.filter(u => g.isArtyUnit(u)).every(u => u.cb !== false)) b.classList.add('on');
@@ -27302,7 +27895,23 @@ ${sections}
         'Where did you lose most of your strength — and was it worth what it bought?',
         'What would you do differently in the first five minutes?'
       ];
-      return { g, m, T, S, key, notes, mnotes, qs };
+      // manoeuvre: how the battle was fought, not only what it cost
+      const M = st.man || {},
+        fr = (M.flank || 0) + (M.rear || 0),
+        allKills = st.killsInf + st.killsVeh + st.killsGun + st.killsBunker;
+      const man = [
+        `Flank and rear kills: ${fr} (${M.rear || 0} from the rear). Kills on fixed enemies: ${M.fixedKills || 0}. Kills in a crossfire: ${M.crossKills || 0}. Combined-arms kills: ${M.combined || 0}.`,
+        `Enemies fixed by our fire: ${M.fixed || 0}. Crossfires: ${M.crossfire || 0}.`,
+        `Tanks lost with no infantry within 6 tiles: ${M.tankAlone || 0}.`,
+        M.bonus ? `Manoeuvre earned ${M.bonus} extra credits.` : null,
+        allKills >= 5 && fr === 0
+          ? 'No kill came from the flank or the rear: every fight was frontal. Fix the enemy with one element and strike his flank with another.'
+          : null,
+        (M.tankAlone || 0) > 0
+          ? 'Tanks without infantry are easy prey for hidden anti-tank guns and close-range anti-tank teams. Keep the infantry with them in woods and towns.'
+          : null
+      ].filter(Boolean);
+      return { g, m, T, S, key, notes, mnotes, qs, man };
     }
     showAAR() {
       const D = this.aarData(),
@@ -27354,6 +27963,7 @@ ${sections}
         <div class="aar-leg"><span><i style="background:#8fd16a"></i>Our strength (relative to its peak)</span><span><i style="background:#e0604a"></i>Enemy strength</span><span><i style="background:#d8b860"></i>Credits</span><span>Numbered lines: key events below</span></div>
         <h3>The enemy and the operation</h3><ul>${D.mnotes.map(n => `<li>${esc(n)}</li>`).join('') || '<li>No operation-specific record for this mission.</li>'}</ul>
         <h3>Observations</h3><ul>${D.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+        <h3>Manoeuvre</h3><ul>${D.man.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
         <h3>Timeline</h3><div class="aar-tabs"><button class="on" data-v="key">Key events</button><button data-v="all">Everything</button></div><div class="aar-tl" id="aar-tl">${keyRows}</div>
         <h3>Questions for discussion</h3><ol>${D.qs.map(q => `<li>${esc(q)}</li>`).join('')}</ol>
         <div class="aar-btns"><button class="btn sm primary" id="aar-back">Back</button><button class="btn sm" id="aar-copy">Copy as text</button></div><div id="aar-txt"></div>`;
@@ -27387,6 +27997,9 @@ ${sections}
           'OBSERVATIONS',
           ...D.notes.map(n => '- ' + n),
           '',
+          'MANOEUVRE',
+          ...D.man.map(n => `- ${n}`),
+          '',
           'KEY EVENTS',
           ...key.map((e, i) => `${i + 1}. ${U.fmtTime(e.t)}  ${KN[e.k] || e.k}: ${e.text}`),
           '',
@@ -27417,7 +28030,11 @@ ${sections}
         kills = st.killsInf + st.killsVeh + st.killsGun + st.killsBunker;
       const sec = g.objectives.filter(o => !o.primary),
         secDone = sec.filter(o => o.state === 'done').length;
-      let score = Math.max(0, Math.round(1000 + kills * 40 + secDone * 300 - lost * 70 - g.time * 0.4));
+      // manoeuvre counts: flank and rear kills, enemies fixed, crossfires, combined-arms kills; tanks lost alone cost points
+      const M = st.man || {};
+      const manPts =
+        (M.flank || 0) * 30 + (M.rear || 0) * 45 + (M.fixed || 0) * 10 + (M.crossfire || 0) * 10 + (M.combined || 0) * 20 - (M.tankAlone || 0) * 40;
+      let score = Math.max(0, Math.round(1000 + kills * 40 + secDone * 300 - lost * 70 - g.time * 0.4 + manPts));
       if (!win) score = Math.round(score * 0.3);
       const medal = !win ? null : lost <= 3 && secDone === sec.length ? 'Gold' : lost <= 7 ? 'Silver' : 'Bronze';
       $('deb-box').innerHTML =
@@ -27432,6 +28049,12 @@ ${sections}
           <div><span>Enemy squads destroyed</span><b>${st.killsInf}</b></div><div><span>Own squads lost</span><b>${st.lostInf}</b></div>
           <div><span>Enemy guns &amp; bunkers</span><b>${st.killsGun + st.killsBunker}</b></div><div><span>Own guns lost</span><b>${st.lostGun}</b></div>
           <div><span>Optional objectives</span><b>${secDone}/${sec.length}</b></div><div><span>Rounds fired</span><b>${st.shots}</b></div>
+        </div>
+        <div style="margin-top:10px;font-size:11px;letter-spacing:.3em;color:var(--brass);font-weight:700">MANOEUVRE · ${manPts >= 0 ? '+' : ''}${manPts} points</div>
+        <div class="stats">
+          <div><span>Flank and rear kills</span><b>${(M.flank || 0) + (M.rear || 0)}</b></div><div><span>Enemies fixed by fire</span><b>${M.fixed || 0}</b></div>
+          <div><span>Crossfires</span><b>${M.crossfire || 0}</b></div><div><span>Combined-arms kills</span><b>${M.combined || 0}</b></div>
+          <div><span>Manoeuvre credits</span><b>${M.bonus || 0}</b></div><div><span>Tanks lost without infantry</span><b>${M.tankAlone || 0}</b></div>
         </div>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px">
           <button class="btn sm" id="deb-aar">After-action review</button>
@@ -28039,7 +28662,7 @@ ${sections}
   addEventListener('appinstalled', function () { ev = null; b.style.display = 'none'; });
   b.addEventListener('click', function () { if (!ev) return; ev.prompt(); ev.userChoice.finally(function () { ev = null; b.style.display = 'none'; }); });
   // an installed app can stay in memory for days: look for a newer build and offer it on the main menu (never in a battle)
-  var BUILD = 'a6cd835aca', upd = null, u = document.getElementById('pwa-update');
+  var BUILD = '49c4fc4319', upd = null, u = document.getElementById('pwa-update');
   function check() {
     fetch('version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
       if (v && v.build && v.build !== BUILD) upd = v.build;
