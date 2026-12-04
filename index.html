@@ -382,7 +382,7 @@ button{font-family:var(--font);color:var(--ink);cursor:pointer}
       <button class="btn" id="m-settings">Settings<small>Sound · graphics · controls</small></button>
       <button class="btn" id="m-about">How to Play<small>Controls · about</small></button>
     </div>
-    <div class="ver">WSZ · v1.0 · built 2026-12-02 23:17</div>
+    <div class="ver">WSZ · v1.0 · built 2026-12-04 12:49</div>
   </div>
 
   <div id="scr-campaign" class="screen hidden">
@@ -1845,6 +1845,70 @@ WSZ.SPLASH_IMG =
       b.pop();
     }
   };
+  // 2 cm Flak 38 in the firing position: a triangular platform with three outriggers, the gun on a pedestal
+  V.flak38 = {
+    pivot: [0, 0, 0.45],
+    hull(b, p) {
+      b.box(-0.9, -0.9, 0.18, 0.9, 0.9, 0.36, p.base2);
+      for (const a of [0, 2.094, 4.189]) {
+        b.push();
+        b.rz(a);
+        b.box(0.6, -0.12, 0.1, 1.9, 0.12, 0.28, p.base2);
+        b.box(1.7, -0.2, 0, 1.95, 0.2, 0.2, p.dark);
+        b.pop();
+      }
+      b.cyl(0, 0, 0.36, 0.42, 0.5, 0.36, 8, p.base);
+    },
+    turret(b, p) {
+      b.box(-0.55, -0.35, 0, 0.45, 0.35, 0.42, p.base);
+      b.box(-0.2, -0.75, 0.05, 0.3, -0.4, 0.5, p.base2);
+      b.box(-0.5, 0.36, 0.3, 0.1, 0.6, 0.62, p.dark);
+      b.push();
+      b.tr(0, 0, 0.5);
+      b.elev(0.18);
+      b.box(-0.6, -0.12, -0.1, 0.6, 0.12, 0.12, p.base);
+      b.hcyl(0.5, 2.6, 0, 0, 0.045, 6, p.metal);
+      b.hcyl(2.5, 2.75, 0, 0, 0.07, 6, p.metal);
+      b.pop();
+      b.box(0.3, -0.5, 0.2, 0.36, 0.5, 0.75, p.base2);
+    }
+  };
+  // 15 cm Nebelwerfer 41: six tubes in a ring on a split-trail carriage
+  V.nbw41 = {
+    pivot: null,
+    hull(b, p) {
+      gunWheels(b, p, 0.7, 0.36);
+      trails(b, p, 1.7, 0.3);
+      b.box(-0.5, -0.14, 0.45, 0.5, 0.14, 0.62, p.base2);
+      b.push();
+      b.tr(0.1, 0, 0.75);
+      b.elev(0.55);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2,
+          y = Math.cos(a) * 0.26,
+          z = Math.sin(a) * 0.26;
+        b.hcyl(-0.7, 0.75, y, z, 0.085, 6, p.metal);
+      }
+      b.hcyl(-0.75, -0.6, 0, 0, 0.36, 8, p.dark);
+      b.hcyl(0.6, 0.78, 0, 0, 0.36, 8, p.base);
+      b.pop();
+    }
+  };
+  // Kübelwagen: a small open car, the spare wheel on the hood, the top folded
+  V.kubel = {
+    pivot: null,
+    hull(b, p) {
+      for (const x of [1.25, -1.2]) for (const s of [-1, 1]) b.ycyl(x, s * 0.62, s * 0.84, 0.34, 0.34, 10, p.dark);
+      b.box(-1.9, -0.72, 0.4, 1.9, 0.72, 0.78, p.base);
+      b.box(-1.7, -0.7, 0.78, 1.95, 0.7, 1.05, p.base);
+      b.frus(1.3, 0, 1.05, 1.2, 1.3, 1.22, 1.0, 1.1, 0, 0, p.base2);
+      b.box(0.55, -0.68, 1.05, 0.62, 0.68, 1.6, [120, 150, 170]);
+      for (const s of [-1, 1]) b.box(-0.9, s * 0.42, 1.05, -0.3, s * 0.25, 1.45, p.dark);
+      b.box(0.0, -0.35, 1.05, 0.5, 0.35, 1.08, p.dark);
+      b.ycyl(1.98, -0.3, 0.3, 1.25, 0.3, 8, p.dark);
+      b.box(-1.95, -0.7, 0.75, -1.85, 0.7, 1.45, p.canvas);
+    }
+  };
   V.sov45 = {
     pivot: null,
     hull(b, p) {
@@ -1889,6 +1953,50 @@ WSZ.SPLASH_IMG =
       b.pop();
     }
   };
+  // 37 mm 61-K in the firing position: a four-wheel carriage platform with outriggers, two seats, a long barrel
+  V.k61 = {
+    pivot: [0, 0, 0.55],
+    hull(b, p) {
+      b.box(-1.3, -0.7, 0.25, 1.3, 0.7, 0.45, p.base2);
+      for (const [x, y] of [
+        [1.6, 0.9],
+        [1.6, -0.9],
+        [-1.6, 0.9],
+        [-1.6, -0.9]
+      ]) {
+        const sx = Math.sign(x);
+        b.box(x - 0.9 * sx, y - 0.12, 0.2, x + 0.2 * sx, y + 0.12, 0.38, p.base2);
+        b.box(x - 0.2, y - 0.2, 0, x + 0.2, y + 0.2, 0.26, p.dark);
+      }
+      b.cyl(0, 0, 0.45, 0.45, 0.6, 0.4, 8, p.base);
+    },
+    turret(b, p) {
+      b.box(-0.7, -0.45, 0, 0.5, 0.45, 0.45, p.base);
+      for (const s of [-1, 1]) b.box(-0.6, s * 0.5, 0.1, -0.1, s * 0.85, 0.55, p.base2);
+      b.push();
+      b.tr(0, 0, 0.55);
+      b.elev(0.2);
+      b.box(-0.9, -0.14, -0.12, 0.8, 0.14, 0.14, p.base);
+      b.hcyl(0.7, 3.3, 0, 0, 0.055, 6, p.metal);
+      b.hcyl(3.2, 3.5, 0, 0, 0.09, 6, p.metal);
+      b.pop();
+      b.box(0.4, -0.7, 0.3, 0.46, 0.7, 0.9, p.base2);
+    }
+  };
+  // GAZ-64 jeep: a small rounded car with a canvas roof
+  V.gaz67 = {
+    pivot: null,
+    hull(b, p) {
+      for (const x of [1.2, -1.15]) for (const s of [-1, 1]) b.ycyl(x, s * 0.64, s * 0.88, 0.36, 0.36, 10, p.dark);
+      b.box(-1.85, -0.7, 0.42, 1.85, 0.7, 0.8, p.base);
+      b.box(-1.6, -0.72, 0.8, 1.9, 0.72, 1.1, p.base);
+      b.box(1.0, -0.6, 1.1, 1.9, 0.6, 1.3, p.base2);
+      b.box(0.5, -0.66, 1.1, 0.57, 0.66, 1.65, [120, 150, 170]);
+      b.box(-1.6, -0.6, 1.65, 0.5, 0.6, 1.78, p.canvas);
+      for (const s of [-1, 1]) b.box(-1.5, s * 0.55, 1.1, -1.45, s * 0.5, 1.65, p.dark);
+      b.box(1.9, -0.45, 0.9, 1.98, 0.45, 1.2, p.dark);
+    }
+  };
   V.dot = {
     pivot: null,
     hull(b, p) {
@@ -1919,6 +2027,17 @@ WSZ.SPLASH_IMG =
     b.box(x - s / 3, y - s, 0.09, x + s / 3, y + s, 0.11, W);
     b.box(x - s * 0.8, y - s / 7, 0.11, x + s * 0.8, y + s / 7, 0.12, K);
     b.box(x - s / 7, y - s * 0.8, 0.11, x + s / 7, y + s * 0.8, 0.12, K);
+  }
+  // a red star marking: five thin bars from the centre
+  function redStar(b, x, y, s) {
+    const R = [196, 40, 36];
+    for (let i = 0; i < 5; i++) {
+      b.push();
+      b.tr(x, y, 0);
+      b.rz((i / 5) * Math.PI * 2);
+      b.box(0, -s * 0.16, 0.1, s, s * 0.16, 0.13, R);
+      b.pop();
+    }
   }
   V.ju87 = {
     pivot: null,
@@ -2008,6 +2127,45 @@ WSZ.SPLASH_IMG =
       b.box(-4.8, -2.0, 0.2, -3.9, 2.0, 0.3, top);
       b.box(-5.0, -0.07, 0.2, -4.0, 0.07, 1.5, top);
       b.box(4.05, -1.2, -0.05, 4.1, 1.2, 0.05, [30, 30, 30]);
+    }
+  };
+
+  // Il-2 ground-attack aircraft: green upper surfaces, red stars on the wings
+  V.il2 = {
+    pivot: null,
+    hull(b, p) {
+      const top = [78, 96, 62],
+        top2 = [64, 80, 54],
+        glass = [120, 150, 170];
+      b.xloft(
+        [
+          [-5.4, 0.05, 0.12, 0.35],
+          [-4.2, 0.35, 0.45, 0.2],
+          [-1.0, 0.7, 0.8, 0.05],
+          [1.6, 0.78, 0.85, 0],
+          [3.8, 0.7, 0.75, 0],
+          [4.9, 0.4, 0.45, 0],
+          [5.2, 0.18, 0.2, 0]
+        ],
+        8,
+        top
+      );
+      b.box(-0.2, -0.4, 0.75, 1.9, 0.4, 1.2, glass);
+      for (const s of [-1, 1]) {
+        b.push();
+        b.tr(0.6, s * 0.5, -0.1);
+        b.rx(s * 0.08);
+        b.box(-1.5, 0, -0.1, 1.5, s * 5.6, 0.1, top2);
+        b.pop();
+        b.box(-5.2, s * 0.1, 0.15, -4.3, s * 2.2, 0.25, top);
+        b.push();
+        b.tr(0.4, s * 3.8, 0.0);
+        redStar(b, 0, 0, 0.5);
+        b.pop();
+      }
+      b.box(-5.4, -0.08, 0.2, -4.4, 0.08, 1.7, top);
+      b.box(5.15, -0.05, -1.4, 5.2, 0.05, 1.4, [30, 30, 30]);
+      b.box(5.15, -1.4, -0.05, 5.2, 1.4, 0.05, [30, 30, 30]);
     }
   };
 
@@ -3456,6 +3614,14 @@ WSZ.SPLASH_IMG =
       '<path d="M2 24 C6 21 9 27 13 24 C17 21 20 27 24 24 C27 22 29 25 30 24"/><path d="M3 15 H29"/><path d="M3 19 H29"/><path d="M8 15v4M14 15v4M20 15v4M26 15v4"/><path d="M5 15 V10 M27 15 V10 M5 10 Q16 14 27 10"/>'
     ),
     hedgehog: sv('<path d="M5 26 L27 8"/><path d="M5 8 L27 26"/><path d="M16 4 V29"/><path d="M3 29h26"/>'),
+    resume: sv('<path d="M4 28 L14 18"/><path d="M12 16 l4 4"/><path d="M20 6 a7 7 0 1 1 -7 8"/><path d="M13 9 v5 h5"/>'),
+    ambush: sv(
+      '<path d="M3 17 C8 9 24 9 29 17"/><path d="M8 17 C11 13 21 13 24 17"/><circle cx="16" cy="18" r="2.2"/><path d="M3 26 h26" stroke-dasharray="3 3"/>'
+    ),
+    patrol: sv(
+      '<path d="M5 24 L12 10 L20 22 L27 8" stroke-dasharray="4 3"/><circle cx="5" cy="24" r="2.2"/><circle cx="12" cy="10" r="2.2"/><circle cx="20" cy="22" r="2.2"/><circle cx="27" cy="8" r="2.2"/>'
+    ),
+    catk: sv('<path d="M5 8 V22 H20"/><path d="M16 18 l4 4 -4 4"/><path d="M12 8 H27"/><path d="M23 4 l4 4 -4 4"/>'),
     mineat: sv('<ellipse cx="16" cy="20" rx="11" ry="5"/><path d="M5 20v3c0 3 22 3 22 0v-3"/><path d="M11 11h10M16 11v6"/>'),
     mineap: sv('<ellipse cx="16" cy="22" rx="7" ry="3"/><path d="M9 22v3c0 2 14 2 14 0v-3"/><path d="M16 19V9"/><path d="M12 8l4 2 4-2"/>'),
     shellat: sv('<path d="M5 27 Q10 6 26 6"/><path d="M22 3l4 3-4 3"/><ellipse cx="21" cy="24" rx="7" ry="3"/><path d="M18 20h6M21 20v3"/>'),
@@ -5165,6 +5331,62 @@ WSZ.SPLASH_IMG =
       ammo: 2,
       vsArmor: true
     },
+    // infantry anti-tank weapons of 1941-42: anti-tank rifles, the magnetic hollow charge, fire bombs
+    pzb39: {
+      name: 'Panzerbüchse 39 AT rifle',
+      kind: 'bullet',
+      range: 5.5,
+      dmg: 26,
+      pen: 30,
+      reload: 3.2,
+      acc: 0.5,
+      sound: 'rifle',
+      supp: 6,
+      tracer: 0.2,
+      atr: true
+    },
+    ptrd: {
+      name: 'PTRD-41 AT rifle',
+      kind: 'bullet',
+      range: 5.5,
+      dmg: 28,
+      pen: 35,
+      reload: 3.6,
+      acc: 0.46,
+      sound: 'rifle_soviet',
+      supp: 6,
+      tracer: 0.2,
+      atr: true
+    },
+    hhl: {
+      name: 'Hafthohlladung (magnetic AT charge)',
+      kind: 'charge',
+      range: 1.1,
+      dmg: 80,
+      pen: 140,
+      reload: 14,
+      acc: 0.7,
+      he: { dmg: 20, r: 0.6 },
+      sound: 'explosion_med',
+      supp: 30,
+      ammo: 2,
+      vsArmor: true
+    },
+    molotov: {
+      name: 'Molotov cocktail',
+      kind: 'charge',
+      range: 1.6,
+      dmg: 30,
+      pen: 28,
+      reload: 9,
+      acc: 0.6,
+      he: { dmg: 12, r: 0.6 },
+      sound: 'explosion_small',
+      supp: 20,
+      ammo: 3,
+      vsArmor: true,
+      fire: true
+    },
     // German guns
     kwk38: {
       name: '5 cm KwK 38',
@@ -5323,7 +5545,9 @@ WSZ.SPLASH_IMG =
       acc: 0.76,
       speed: 46,
       sound: 'cannon_big',
-      main: true
+      main: true,
+      aa: 0.5,
+      aaRange: 18
     },
     lefh18: {
       name: '10.5 cm leFH 18',
@@ -5421,8 +5645,59 @@ WSZ.SPLASH_IMG =
       sound: 'katyusha_launch',
       main: true
     },
+    nbw41: {
+      name: '15 cm Nebelwerfer 41',
+      kind: 'rocket',
+      range: 26,
+      minRange: 7,
+      dmg: 48,
+      pen: 30,
+      he: { dmg: 50, r: 1.8 },
+      salvo: 6,
+      reload: 40,
+      acc: 1,
+      scatter: 2.6,
+      sound: 'katyusha_launch',
+      main: true
+    },
+    // anti-aircraft guns: aa = effect against aircraft (1 = light automatic gun), aaRange = air range in tiles
+    flak38: {
+      name: '2 cm Flak 38',
+      kind: 'shell',
+      range: 8,
+      dmg: 11,
+      pen: 26,
+      he: { dmg: 8, r: 0.5 },
+      burst: 4,
+      gap: 0.16,
+      reload: 2.8,
+      acc: 0.56,
+      speed: 42,
+      sound: 'aa_gun',
+      main: true,
+      aa: 1,
+      aaRange: 13
+    },
+    k61: {
+      name: '37 mm 61-K',
+      kind: 'shell',
+      range: 8.5,
+      dmg: 16,
+      pen: 40,
+      he: { dmg: 11, r: 0.6 },
+      burst: 3,
+      gap: 0.3,
+      reload: 3.2,
+      acc: 0.52,
+      speed: 44,
+      sound: 'aa_gun',
+      main: true,
+      aa: 1,
+      aaRange: 14
+    },
     // aircraft / support
     bomb: { name: 'SC 250', kind: 'bomb', dmg: 130, pen: 150, he: { dmg: 130, r: 2.5 } },
+    bomb_su: { name: 'FAB-100', kind: 'bomb', dmg: 100, pen: 120, he: { dmg: 100, r: 2.2 } },
     shell105: { name: '10.5 cm', kind: 'arty', dmg: 55, pen: 32, he: { dmg: 55, r: 1.8 } },
     smokeShell: { name: 'Smoke', kind: 'smoke' }
   };
@@ -5439,9 +5714,10 @@ WSZ.SPLASH_IMG =
       move: 'inf',
       speed: 1.05,
       sight: 8,
-      men: ['mp40', 'mg34', 'kar98', 'kar98', 'kar98', 'kar98', 'kar98', 'kar98'],
+      men: ['mp40', 'mg34', 'kar98', 'kar98', 'pzb39', 'kar98', 'kar98', 'kar98'],
       hp: INF_HP,
       extra: 'grenade',
+      at: 'hhl',
       ammo: 120,
       cost: 1
     },
@@ -5726,6 +6002,78 @@ WSZ.SPLASH_IMG =
       size: 0.9,
       setup: 4
     },
+    flak38: {
+      name: '2 cm Flak 38 AA Gun',
+      short: 'Flak 38',
+      side: 'de',
+      cls: 'gun',
+      move: 'inf',
+      model: 'flak38',
+      speed: 0.5,
+      turn: 1.1,
+      tturn: 2.2,
+      hp: 45,
+      armor: [6, 0, 0],
+      sight: 9,
+      weapons: ['flak38'],
+      crew: 4,
+      ammo: 60,
+      size: 0.7,
+      setup: 2.5,
+      aa: true
+    },
+    nbw41: {
+      name: '15 cm Nebelwerfer 41',
+      short: 'Nebelwerfer',
+      side: 'de',
+      cls: 'arty',
+      move: 'inf',
+      model: 'nbw41',
+      speed: 0.45,
+      turn: 0.9,
+      hp: 45,
+      armor: [4, 0, 0],
+      sight: 6,
+      weapons: ['nbw41'],
+      crew: 4,
+      ammo: 4,
+      traverse: 0.4,
+      size: 0.7,
+      setup: 3
+    },
+    kubel: {
+      name: 'Kübelwagen (recce car)',
+      short: 'Kübelwagen',
+      side: 'de',
+      cls: 'recon',
+      move: 'wheel',
+      model: 'kubel',
+      speed: 2.7,
+      turn: 2.2,
+      hp: 28,
+      armor: [2, 2, 2],
+      sight: 11,
+      weapons: [],
+      size: 0.7,
+      seats: 0.5,
+      recon: true,
+      jeep: true
+    },
+    aufkl: {
+      name: 'Recce Team (Aufklärer)',
+      short: 'Recce',
+      side: 'de',
+      cls: 'inf',
+      move: 'inf',
+      speed: 1.1,
+      sight: 12,
+      men: ['mp40', 'kar98', 'kar98', 'kar98'],
+      hp: INF_HP,
+      at: 'hhl',
+      ammo: 80,
+      recce: true,
+      observer: true
+    },
     // ---------------- Soviet infantry
     strelki: {
       name: 'Soviet Rifle Section',
@@ -5735,7 +6083,7 @@ WSZ.SPLASH_IMG =
       move: 'inf',
       speed: 1.0,
       sight: 8,
-      men: ['ppsh', 'dp27', 'mosin', 'mosin', 'mosin', 'mosin', 'mosin', 'mosin', 'mosin', 'mosin'],
+      men: ['ppsh', 'dp27', 'mosin', 'mosin', 'ptrd', 'mosin', 'mosin', 'mosin', 'mosin', 'mosin'],
       hp: INF_HP,
       extra: 'grenade_su',
       at: 'atgren',
@@ -5778,6 +6126,7 @@ WSZ.SPLASH_IMG =
       men: ['mosin', 'mosin', 'mosin', 'mosin', 'mosin', 'mosin', 'mosin', 'mosin'],
       hp: 9,
       extra: 'grenade_su',
+      at: 'molotov',
       ammo: 80,
       accMul: 0.8
     },
@@ -5789,7 +6138,7 @@ WSZ.SPLASH_IMG =
       move: 'inf',
       speed: 1.15,
       sight: 8,
-      men: ['ppsh', 'ppsh', 'dp27', 'mosin', 'mosin', 'mosin', 'mosin', 'mosin'],
+      men: ['ppsh', 'ppsh', 'dp27', 'mosin', 'ptrd', 'mosin', 'mosin', 'mosin'],
       hp: 11,
       extra: 'grenade_su',
       at: 'atgren',
@@ -5914,7 +6263,7 @@ WSZ.SPLASH_IMG =
       move: 'inf',
       speed: 1.1,
       sight: 8,
-      men: ['ppsh', 'ppsh', 'ppsh', 'dp27', 'mosin', 'mosin', 'mosin', 'mosin'],
+      men: ['ppsh', 'ppsh', 'ppsh', 'dp27', 'mosin', 'ptrd', 'mosin', 'mosin'],
       hp: 11,
       extra: 'grenade_su',
       at: 'atgren',
@@ -6015,6 +6364,59 @@ WSZ.SPLASH_IMG =
       size: 0.95,
       setup: 4
     },
+    k61: {
+      name: '37 mm 61-K AA Gun',
+      short: '61-K',
+      side: 'su',
+      cls: 'gun',
+      move: 'inf',
+      model: 'k61',
+      speed: 0.45,
+      turn: 1.0,
+      tturn: 2.0,
+      hp: 50,
+      armor: [6, 0, 0],
+      sight: 9,
+      weapons: ['k61'],
+      crew: 5,
+      ammo: 60,
+      size: 0.75,
+      setup: 3,
+      aa: true
+    },
+    gaz67: {
+      name: 'GAZ-64 Jeep (recce car)',
+      short: 'GAZ-64',
+      side: 'su',
+      cls: 'recon',
+      move: 'wheel',
+      model: 'gaz67',
+      speed: 2.6,
+      turn: 2.2,
+      hp: 28,
+      armor: [2, 2, 2],
+      sight: 11,
+      weapons: [],
+      size: 0.7,
+      seats: 0.5,
+      recon: true,
+      jeep: true
+    },
+    razvedka: {
+      name: 'Soviet Scout Team (Razvedka)',
+      short: 'Scouts',
+      side: 'su',
+      cls: 'inf',
+      move: 'inf',
+      speed: 1.1,
+      sight: 12,
+      men: ['ppsh', 'ppsh', 'mosin', 'mosin'],
+      hp: INF_HP,
+      at: 'atgren',
+      ammo: 80,
+      recce: true,
+      observer: true
+    },
     dot: {
       name: 'DOT Concrete Bunker',
       short: 'Bunker',
@@ -6062,7 +6464,12 @@ WSZ.SPLASH_IMG =
     sniper: ['In position.', 'Observing.', 'I see them.', 'Target in sight.'],
     ability: ['Support requested!', 'Message sent!'],
     stuka: ['Stukas inbound!'],
-    lost: ['We have losses!', 'Tank hit!']
+    lost: ['We have losses!', 'Tank hit!'],
+    catk: ['Counter-attack!', 'Forward — hit them now!', 'Counter-attack force, go!'],
+    patrol: ['Patrol, moving out.', 'We walk the route.', 'Patrol under way.'],
+    ambush: ['Lying in ambush.', 'Not a sound — wait for them.', 'We let them come close.'],
+    flak: ['Aircraft! Flak, open fire!', 'Air alarm!'],
+    recce: ['Scouts, moving.', 'Eyes on.']
   };
 })(window.WSZ);
 
@@ -6763,7 +7170,11 @@ WSZ.SPLASH_IMG =
     pak38: 200,
     pak40: 260,
     flak88: 340,
-    lefh18: 300
+    lefh18: 300,
+    flak38: 190,
+    nbw41: 300,
+    kubel: 120,
+    aufkl: 170
   };
   WSZ.RCOST = RCOST;
   const MINEBITS = F.MINE | F.MINE_KNOWN | F.MINE_KNOWN_SU;
@@ -7130,6 +7541,11 @@ WSZ.SPLASH_IMG =
       for (const u of units) {
         u.team = 0;
         u.drillHold = false;
+        // a manual order ends a running counter-attack: the force waits again where it comes to rest
+        if (u.catk && (type === 'move' || type === 'amove' || type === 'attack' || type === 'stop' || type === 'patrol')) {
+          u.catk.st = 'ready';
+          u.catk.rehome = true;
+        }
       }
       if (type === 'move' || type === 'amove') {
         const pts = this.formation(units, p.x, p.y);
@@ -7188,8 +7604,64 @@ WSZ.SPLASH_IMG =
         const v = !units.every(u => u.holdFire);
         units.forEach(u => {
           u.holdFire = v;
+          u.ambush = 0;
           if (v) u.target = null;
         });
+      } else if (type === 'ambush') {
+        // lie in ambush: hold fire until an enemy is close, then open fire with everything (toggle)
+        const L = units.filter(u => !u.stat && !u.supplyMax && !this.isArtyUnit(u));
+        if (!L.length) return;
+        const on = !L.every(u => u.ambush);
+        for (const u of L) {
+          if (on) {
+            u.ambush = u.inf && (u.at || (u.extra && u.extra.w.vsArmor)) ? 2.6 : Math.max(2, this.maxRange(u) * 0.6);
+            u.holdFire = true;
+            u.target = null;
+          } else {
+            u.ambush = 0;
+            u.holdFire = false;
+          }
+        }
+        this.notice(on ? `Ambush: ${L.length} unit${L.length > 1 ? 's hold' : ' holds'} fire until the enemy is close` : 'Ambush cancelled');
+      } else if (type === 'patrol') {
+        // patrol (DEC-028): every click adds a waypoint; the unit walks the route in a loop and fights what it meets
+        const L = units.filter(u => !u.stat && !u.supplyMax && !this.isArtyUnit(u));
+        for (const u of L) {
+          const o = u.order;
+          if (o && o.type === 'patrol' && o.id === p.id) {
+            o.pts.push([p.x, p.y]);
+          } else {
+            if (u.garrison) this.leaveBuilding(u);
+            u.order = {
+              type: 'patrol',
+              id: p.id,
+              pts: [
+                [u.x, u.y],
+                [p.x, p.y]
+              ],
+              i: 1,
+              waitT: 0,
+              fails: 0
+            };
+            u.digForce = false;
+            this.pathTo(u, p.x, p.y);
+          }
+        }
+      } else if (type === 'catk') {
+        // counter-attack force (DEC-029, toggle): the units wait at their position and launch by themselves (updateCatk)
+        const L = units.filter(u => !u.stat && !u.supplyMax && !this.isArtyUnit(u));
+        if (!L.length) return;
+        const on = !L.every(u => u.catk);
+        for (const u of L) {
+          if (on) {
+            if (!u.catk) u.catk = { x: u.x, y: u.y, a: u.a, st: 'ready', rehome: !!(u.order || u.moving) };
+          } else u.catk = null;
+        }
+        this.notice(
+          on
+            ? `Counter-attack force: ${L.length} unit${L.length > 1 ? 's launch' : ' launches'} when an enemy attack is stopped within 16 tiles`
+            : 'Counter-attack force dismissed'
+        );
       } else if (type === 'entrench') {
         units.forEach(u => {
           if (canDig(u) && u.entrench < 2) {
@@ -7262,7 +7734,11 @@ WSZ.SPLASH_IMG =
           else u.path = null;
         });
         if (gun && !(tr.order && tr.order.type !== 'move')) this.issueMove(tr, gun.x + Math.cos(gun.a) * 1.4, gun.y + Math.sin(gun.a) * 1.4, 'move');
-        if (refused) this.emit('notice', `No room: a ${this.vname(tr)} carries ${tr.d.seats} squad${tr.d.seats > 1 ? 's' : ''} and tows ${tr.d.tow || 0} gun`);
+        if (refused)
+          this.emit(
+            'notice',
+            `No room: a ${this.vname(tr)} carries ${tr.d.jeep ? 'one small team (4 men or fewer)' : `${tr.d.seats} squad${tr.d.seats > 1 ? 's' : ''}`} and tows ${tr.d.tow || 0} gun`
+          );
       } else if (type === 'face') {
         units.forEach(u => {
           if (u.inf) return;
@@ -7296,9 +7772,11 @@ WSZ.SPLASH_IMG =
         }
         if (far) this.notice(`${far} unit${far > 1 ? 's are' : ' is'} out of range for support by fire — move closer first`);
         if (!set) return;
+      } else if (type === 'resume') {
+        if (!this.resumeWorks(units)) return;
       } else if (type === 'observe') {
         let done = 0;
-        for (const u of units) if (u.d.sniper && this.observe(u)) done++;
+        for (const u of units) if ((u.d.sniper || u.d.recce) && this.observe(u)) done++;
         if (!done) return;
       } else if (type === 'resupply') {
         // go to a supply truck (the one clicked, else the nearest with supplies) and wait there until full
@@ -7583,6 +8061,7 @@ WSZ.SPLASH_IMG =
       if (this.aiT <= 0) {
         this.aiT = 0.5;
         this.updateAI();
+        this.updateCatk();
         this.etT = (this.etT || 0) - 0.5;
         if (this.etT <= 0) {
           this.etT = 2;
@@ -7624,6 +8103,7 @@ WSZ.SPLASH_IMG =
           } catch (e) {
             console.error(e);
           }
+        this.updateEnemyAir();
         if (!this.over && this.autoDefeat && !this.demo) {
           const alive = this.units.some(u => !u.dead && u.side === PLAYER && u.d.cls !== 'truck');
           if (!alive && this.pendingReinf <= 0) this.defeat('All units have been lost.');
@@ -7700,7 +8180,27 @@ WSZ.SPLASH_IMG =
             }
           }
         } else if (o.type === 'amove') {
+          // a counter-attack (o.close) keeps closing in and halts only at assault distance
+          if (u.target && this.alive(u.target)) {
+            const er = this.effRange(u, u.target);
+            if (Math.hypot(u.target.x - u.x, u.target.y - u.y) <= (o.close ? Math.min(er * 0.45, 3.2) : er * 0.95)) speedMul = 0;
+          }
+        } else if (o.type === 'patrol') {
+          // patrol: walk the waypoints in a loop, halt to fight what comes in range, then walk on
           if (u.target && this.alive(u.target) && Math.hypot(u.target.x - u.x, u.target.y - u.y) <= this.effRange(u, u.target) * 0.95) speedMul = 0;
+          if (!u.path) {
+            o.waitT += dt;
+            if (o.waitT > 1.5) {
+              o.waitT = 0;
+              o.i = (o.i + 1) % o.pts.length;
+              this.pathTo(u, o.pts[o.i][0], o.pts[o.i][1]);
+              o.fails = u.path ? 0 : (o.fails || 0) + 1;
+              if (o.fails > 3) {
+                u.order = null;
+                this.notice(`${u.d.short}: patrol ended — no way to the next waypoint`);
+              }
+            }
+          }
         } else if (o.type === 'face') {
           u.a = U.turnToward(u.a, o.ang, (d.turn || 1) * dt);
           if (!u.d.weapons || !d.tturn) u.ta = u.a;
@@ -7785,7 +8285,15 @@ WSZ.SPLASH_IMG =
               }
             }
           }
-        } else if (o.type === 'barrage' || o.type === 'minefire' || o.type === 'smokefire' || o.type === 'support') {
+        } else if (o.type === 'support' || o.type === 'barrage') {
+          // a fire order ends when the unit cannot execute it any more; the map marker goes with the order
+          const why = o.type === 'support' ? this.supportBlocked(u, o) : this.barrageBlocked(u, o);
+          if (why) {
+            u.order = null;
+            u.target = null;
+            if (u.side === PLAYER) this.notice(`${u.d.short}: ${o.type === 'support' ? 'support by fire' : 'barrage'} ended — ${why}`);
+          }
+        } else if (o.type === 'minefire' || o.type === 'smokefire') {
           /* handled in combat */
         } else if (o.type === 'build') {
           const st = o.site;
@@ -7802,6 +8310,14 @@ WSZ.SPLASH_IMG =
               else u.order = null;
             }
           }
+        }
+      }
+      // a planned target ends when the battery cannot keep it any more
+      if (u.plan) {
+        const why = this.planBlocked(u);
+        if (why) {
+          if (u.side === PLAYER) this.notice(`TGT ${u.plan.id}: ${u.d.short} cannot keep the target — ${why}`);
+          u.plan = null;
         }
       }
       // movement
@@ -8251,7 +8767,9 @@ WSZ.SPLASH_IMG =
         if (!w) return;
         let s = 0;
         if (w.kind === 'bullet') {
-          if (e.inf) s = w.mg ? 1.2 : 1;
+          if (w.atr)
+            s = ev ? (w.pen >= armorSide ? 1.3 : 0.05) : e.inf ? 0.5 : 0.8; // anti-tank rifle: light armour first
+          else if (e.inf) s = w.mg ? 1.2 : 1;
           else if (e.gun) s = 0.8;
           else if (!ev && armorSide <= w.pen) s = 0.9;
           else if (e.veh && armorSide <= 15) s = 0.15;
@@ -8264,7 +8782,7 @@ WSZ.SPLASH_IMG =
         else if (w.kind === 'flame') s = e.inf || e.stat || e.gun ? 2 : 0;
         else if (w.kind === 'charge') s = ev || e.stat ? 2.5 : 0;
         else if (w.kind === 'grenade') s = e.inf || e.gun ? 1 : e.stat ? 0.6 : 0;
-        if (w.sniper && !(e.inf || e.gun)) s = 0;
+        if (w.sniper && !(e.inf || e.gun)) s = e.veh && !ev ? 0.5 : 0; // snipers: crews and soft vehicles, nothing armoured
         best = Math.max(best, s);
       };
       for (const ws of u.weps) consider(ws.w);
@@ -8300,6 +8818,7 @@ WSZ.SPLASH_IMG =
         if (e === u.lastAttacker) sc += 4;
         if (u.helpId === e.id && this.time < (u.helpT || 0)) sc += 6; // it attacks a member of our team: cover them first
         if (e.d.cls === 'gun' || e.d.cls === 'tank') sc += 2;
+        if (u.d.sniper && (e.gun || (e.veh && !this.isArmored(e)))) sc += 5; // snipers go for crews and soft vehicles first
         if (u.target === e) sc += 3;
         if (sc > bs) {
           bs = sc;
@@ -8313,6 +8832,7 @@ WSZ.SPLASH_IMG =
     }
     combat(u, dt) {
       const d = u.d;
+      if (u.ambush && u.holdFire) this.checkAmbush(u);
       // tick weapon cooldowns
       for (const ws of u.weps) if (ws.cd > 0) ws.cd -= dt * (u.gunDmg > 0 ? 0.5 : 1) * (1 + u.rank * 0.06);
       if (u.extra && u.extra.cd > 0) u.extra.cd -= dt;
@@ -8744,10 +9264,12 @@ WSZ.SPLASH_IMG =
     noteFire(t, src) {
       if (!src || !t || t.dead || src === t) return;
       const now = this.time,
-        a = +Math.atan2(src.y - t.y, src.x - t.x).toFixed(3);
-      const L = (t.fireDirs || []).filter(f => now - f.t < MAN.crossWin && f.id !== src.id);
-      L.push({ id: src.id, a, t: now, k: src.veh ? 'v' : 'i', s: src.side });
-      if (L.length > 8) L.shift();
+        a = +Math.atan2(src.y - t.y, src.x - t.x).toFixed(3),
+        k = this.armKind(src),
+        nd = k === 'arty' || k === 'air'; // indirect fire has no direction that counts for a crossfire
+      const L = (t.fireDirs || []).filter(f => now - f.t < 10 && f.id !== src.id);
+      L.push({ id: src.id, a, t: now, k, nd, s: src.side });
+      if (L.length > 12) L.shift();
       t.fireDirs = L;
       if (src.side === PLAYER && t.side === ENEMY && !this.demo && now - (t.xfT ?? -99) > 30 && this.inCrossfire(t)) {
         t.xfT = now;
@@ -8762,9 +9284,41 @@ WSZ.SPLASH_IMG =
       if (!L || L.length < 2) return false;
       const now = this.time;
       for (let i = 0; i < L.length; i++) {
-        if (now - L[i].t > MAN.crossWin) continue;
-        for (let j = i + 1; j < L.length; j++) if (now - L[j].t <= MAN.crossWin && Math.abs(U.angDiff(L[i].a, L[j].a)) >= MAN.crossArc) return true;
+        if (now - L[i].t > MAN.crossWin || L[i].nd) continue;
+        for (let j = i + 1; j < L.length; j++) if (!L[j].nd && now - L[j].t <= MAN.crossWin && Math.abs(U.angDiff(L[i].a, L[j].a)) >= MAN.crossArc) return true;
       }
+      return false;
+    }
+    // the arm of a shooter, for the combined-arms count: infantry, tank, mechanised, gun, artillery, air
+    armKind(src) {
+      if (!src) return null;
+      const t = typeof src.t === 'string' ? src.t : '';
+      if (t.startsWith('air-')) return 'air';
+      if (t.startsWith('offmap-')) return 'arty';
+      if (!src.d) return null;
+      if (src.weps && src.weps.some(ws => ws.w.kind === 'arty' || ws.w.kind === 'rocket')) return 'arty';
+      if (src.inf) return 'inf';
+      if (src.gun) return 'gun';
+      const c = src.d.cls;
+      return c === 'tank' ? 'tank' : c === 'apc' || c === 'recon' ? 'mech' : c === 'bunker' ? 'gun' : null;
+    }
+    // the number of different arms that fired at t in the last 10 seconds (from the other side)
+    armsOn(t) {
+      const L = t.fireDirs;
+      if (!L || !L.length) return 0;
+      const now = this.time,
+        k = new Set();
+      for (const f of L) if (now - f.t < 10 && f.s !== t.side && f.k) k.add(f.k);
+      return k.size;
+    }
+    // a player obstacle (wire, hedgehogs, mines) or a player trench within 3 tiles of u: the engineers' work took part
+    nearWorks(u) {
+      const m = this.map,
+        R = 3;
+      for (const w of m.wires) if (w.alive && w.side === PLAYER && Math.abs(w.x + 0.5 - u.x) < R && Math.abs(w.y + 0.5 - u.y) < R) return true;
+      for (const mi of m.mines) if (mi.alive && mi.side === PLAYER && Math.abs(mi.x + 0.5 - u.x) < R && Math.abs(mi.y + 0.5 - u.y) < R) return true;
+      for (const p of m.props) if (p.alive && p.t === 'hedgehog' && p.side === PLAYER && Math.abs(p.x - u.x) < R && Math.abs(p.y - u.y) < R) return true;
+      for (const [k, pts] of m.added) if (k === 'trench' && pts.some(q => Math.abs(q[0] - u.x) < R && Math.abs(q[1] - u.y) < R)) return true;
       return false;
     }
     // 0 front, 1 flank, 2 rear: where (x, y) lies against the way t faces. Vehicles use the arcs of their armour.
@@ -8788,7 +9342,14 @@ WSZ.SPLASH_IMG =
     suppMul(t, src, x, y) {
       const asp = t.garrison ? 0 : this.aspect(t, x, y);
       const cover = t.garrison ? 0.5 : t.entrench ? (asp ? 0.85 : 0.6) : 1;
-      return cover * (asp === 2 ? 1.6 : asp === 1 ? 1.3 : 1) * (this.inCrossfire(t) ? 1.6 : 1) * (src?.order?.type === 'support' ? 1.5 : 1);
+      // every arm beyond the first that fires at the unit adds 15% (at most 4 arms)
+      return (
+        cover *
+        (asp === 2 ? 1.6 : asp === 1 ? 1.3 : 1) *
+        (this.inCrossfire(t) ? 1.6 : 1) *
+        (src?.order?.type === 'support' ? 1.5 : 1) *
+        (1 + 0.15 * Math.min(3, Math.max(0, this.armsOn(t) - 1)))
+      );
     }
     // support by fire without a visible target: a burst into the area, suppression on every enemy near where it lands
     areaBurst(u, w, mz, o) {
@@ -8813,6 +9374,56 @@ WSZ.SPLASH_IMG =
           if (m) this.damageMan(e, m, w.dmg * 0.7, u);
         }
       });
+    }
+    // why a unit cannot support by fire on the area o any more (null when it can)
+    supportBlocked(u, o) {
+      if (u.carrier) return 'aboard a vehicle';
+      if (u.holdFire) return 'holding fire';
+      if (u.gun && this.menAlive(u) === 0) return 'no crew left';
+      if (u.ammoMax > 0 && u.ammo <= 0) return 'out of ammunition';
+      const armed =
+        u.weps.some(ws => ws.w.kind === 'bullet' || (ws.w.he && ws.w.he.r >= 0.8)) || (u.inf && u.men.some(m => m.alive && m.w && m.w.kind === 'bullet'));
+      if (!armed) return 'no weapon left for it';
+      if (Math.hypot(o.x - u.x, o.y - u.y) > this.maxRange(u) + 1) return 'out of range';
+      return null;
+    }
+    // why a unit cannot fire its barrage on the area o any more (null when it can)
+    barrageBlocked(u, o) {
+      if (u.carrier) return 'aboard a vehicle';
+      if (u.holdFire) return 'holding fire';
+      if (u.gun && this.menAlive(u) === 0) return 'no crew left';
+      if (u.ammoMax > 0 && u.ammo <= 0) return 'out of ammunition';
+      const D = Math.hypot(o.x - u.x, o.y - u.y);
+      const ws = u.weps.find(k => k.w.kind === 'arty' || k.w.kind === 'rocket');
+      if (ws) return D > ws.w.range ? 'out of range' : D < (ws.w.minRange || 0) ? 'inside the minimum range' : null;
+      return D > this.maxRange(u) ? 'out of range' : null;
+    }
+    // why a battery cannot keep its planned target any more (null when it can)
+    planBlocked(u) {
+      const PL = u.plan;
+      if (u.carrier) return 'aboard a vehicle';
+      if (u.gun && this.menAlive(u) === 0) return 'no crew left';
+      if (u.ammoMax > 0 && u.ammo <= 0) return 'out of ammunition';
+      const ws = u.weps.find(k => k.w.kind === 'arty' || k.w.kind === 'rocket');
+      if (!ws) return 'no gun';
+      const D = Math.hypot(PL.x - u.x, PL.y - u.y);
+      return D > ws.w.range ? 'out of range' : D < (ws.w.minRange || 0) ? 'inside the minimum range' : null;
+    }
+    // an ambush is sprung when an enemy is within the ambush distance, or when the unit itself comes under fire
+    checkAmbush(u) {
+      let spring = this.time - u.lastHit < 1;
+      if (!spring)
+        this.unitsNear(u.x, u.y, u.ambush + 0.5, e => {
+          if (!spring && !e.dead && e.side !== u.side && !e.carrier && e.seen[u.side] && Math.hypot(e.x - u.x, e.y - u.y) <= u.ambush) spring = true;
+        });
+      if (!spring) return;
+      u.holdFire = false;
+      u.ambush = 0;
+      u.acqT = 0;
+      if (u.side === PLAYER && !this.demo) {
+        this.notice(`${u.d.short}: ambush sprung!`);
+        this.floaters.push({ x: u.x, y: u.y, text: 'AMBUSH', t: this.time, col: '#ffe080' });
+      }
     }
     // support by fire: the best enemy seen inside the area; an enemy close by in self-defence; else none (area fire)
     supportTarget(u, o) {
@@ -8914,10 +9525,15 @@ WSZ.SPLASH_IMG =
         let p = this.hitChance(u, w, t, dist, s);
         let hit = Math.random() < p;
         if (!t.inf && !t.gun) {
-          // vs vehicles
+          // vs vehicles; an anti-tank rifle round that gets through can also stop the engine
           const arm = t.d.armor ? this.armorFacing(t, mz[0], mz[1]) : 0;
-          if (hit && w.pen >= arm * 0.9) this.damageHp(t, w.dmg * 0.5 * rand(0.7, 1.3), u);
-          else if (hit && Math.random() < 0.3) this.fx.puff(vx, vy, 0.3, 'spark');
+          if (hit && w.pen >= arm * 0.9) {
+            this.damageHp(t, w.dmg * (w.atr ? 0.65 : 0.5) * rand(0.7, 1.3), u);
+            if (w.atr) {
+              this.fx.penetrate(vx, vy, 0.4);
+              if (Math.random() < 0.1 && t.d.move === 'track') t.immob = Math.max(t.immob, 8);
+            }
+          } else if (hit && Math.random() < 0.3) this.fx.puff(vx, vy, 0.3, 'spark');
         } else if (hit && t.gun && victim) {
           this.damageMan(t, victim, w.dmg * rand(0.7, 1.3), u);
         } else if (hit && t.inf) {
@@ -9092,6 +9708,30 @@ WSZ.SPLASH_IMG =
       s.fireT = this.time;
       u.lastFire = this.time;
       AU().play('grenade_throw', { x: sx, y: sy, vol: 0.6 });
+      // close assault on a tank: with infantry covering the tank, the assault party is shot at and the throw is hurried;
+      // a tank without an escort is easy prey
+      let acc = ex.w.acc;
+      if (ex.w.vsArmor && this.isArmored(t)) {
+        const esc = this.tankEscort(t);
+        if (esc) {
+          acc *= 0.3;
+          u.supp = Math.min(100, u.supp + 30);
+          u.lastHit = this.time;
+          u.lastAttacker = esc;
+          if (Math.random() < 0.5) this.damageMan(u, U.pick(alive), 12, esc);
+          if (u.side === PLAYER && !this.demo && this.time - (u.escT ?? -99) > 20) {
+            u.escT = this.time;
+            this.notice(`${u.d.short}: the tank is covered by infantry — the close assault costs men`);
+          }
+        } else {
+          acc = Math.min(0.95, acc * 1.2);
+          if (t.side === PLAYER && !this.demo && this.time - (t.aloneT ?? -99) > 25) {
+            t.aloneT = this.time;
+            this.notice(`${t.d.short} is assaulted by infantry with AT charges — it has no infantry escort!`);
+            this.floaters.push({ x: t.x, y: t.y, text: 'NO ESCORT', t: this.time, col: '#ff8070' });
+          }
+        }
+      }
       const tx = t.x + rand(-0.3, 0.3) * (ex.w.kind === 'charge' ? 0.3 : 1),
         ty = t.y + rand(-0.3, 0.3) * (ex.w.kind === 'charge' ? 0.3 : 1);
       this.proj.push({
@@ -9109,8 +9749,17 @@ WSZ.SPLASH_IMG =
         side: u.side,
         target: t,
         arc: 0.6,
-        hit: Math.random() < ex.w.acc
+        hit: Math.random() < acc
       });
+    }
+    // an infantry unit of the tank's side within 4.5 tiles that can cover it (not fixed, not aboard a vehicle)
+    tankEscort(t) {
+      let esc = null;
+      this.unitsNear(t.x, t.y, 4.6, e => {
+        if (esc || e.dead || e.side !== t.side || !e.inf || e.carrier || this.isFixed(e) || Math.hypot(e.x - t.x, e.y - t.y) > 4.5) return;
+        esc = e;
+      });
+      return esc;
     }
     armorFacing(t, fx, fy, top) {
       const a = t.d.armor;
@@ -9193,7 +9842,8 @@ WSZ.SPLASH_IMG =
         now = this.time;
       const asp = u.garrison ? 0 : this.aspect(u, src.x, src.y);
       const fixed = u.inf || u.gun ? u.supp > MAN.fixSupp : u.immob > 0;
-      const kinds = new Set((u.fireDirs || []).filter(f => now - f.t < 10 && f.s === PLAYER).map(f => f.k));
+      const kinds = new Set((u.fireDirs || []).filter(f => now - f.t < 10 && f.s === PLAYER && f.k).map(f => f.k));
+      if (this.nearWorks(u)) kinds.add('eng'); // killed at our obstacles or trenches: the engineers' work took part
       let k = 0;
       const why = [];
       if (asp === 2) {
@@ -9215,10 +9865,13 @@ WSZ.SPLASH_IMG =
         M.crossKills++;
         why.push('crossfire');
       }
-      if (kinds.has('i') && kinds.has('v')) {
-        k += 0.25;
+      const arms = kinds.size;
+      if (arms >= 2) {
+        k += 0.25 * (arms - 1);
         M.combined++;
-        why.push('combined arms');
+        M.arms = Math.max(M.arms || 0, arms);
+        why.push(arms >= 3 ? `combined arms ×${arms}` : 'combined arms');
+        if (arms >= 3) this.floaters.push({ x: u.x, y: u.y + 0.4, text: `COMBINED ARMS ×${arms}`, t: now, col: '#ffd080' });
       }
       if (!k) return;
       M.bonus += this.earn(Math.round(this.bounty(u) * Math.min(1, k)), u.x, u.y + 0.7, 'manoeuvre', why[0]);
@@ -9328,6 +9981,7 @@ WSZ.SPLASH_IMG =
       this._explodeWorld(x, y, he, pen, src, R);
     }
     _explodeUnit(e, x, y, he, pen, src, o, R, vehMul) {
+      if (src && src.side !== e.side) this.noteFire(e, src);
       if (e.inf || e.gun) {
         if (e.garrison) {
           const b = e.garrison;
@@ -9482,6 +10136,7 @@ WSZ.SPLASH_IMG =
           if (p.hit && this.alive(t) && Math.hypot(t.x - p.x1, t.y - p.y1) < 1.0) {
             if (t.stat) this.damageHp(t, w.dmg * 1.2, p.src);
             else this.applyAP(t, w.pen, w.dmg, p.x1, p.y1, p.src, true);
+            if (w.fire && !t.inf && !t.dead) t.burning = Math.max(t.burning || 0, 7); // a fire bomb burns on the engine deck
           }
           this.explode(p.x1, p.y1, w.he, 0, p.src, { size: 0.7, ff: 0.1 });
         } else this.explode(p.x1, p.y1, w.he, 8, p.src, { size: 0.45, ff: 0.1 });
@@ -9584,7 +10239,7 @@ WSZ.SPLASH_IMG =
           if (!seen && u.garrison) seen = u.garrison.tiles.some(k => V[k]);
           if (seen) {
             const woods = m.treeAt[i] > 0,
-              sn = u.d.sniper && !u.garrison;
+              sn = (u.d.sniper || (u.d.recce && !u.moving)) && !u.garrison; // a recce team that stands still hides like a sniper team
             const camo =
               sn || (u.inf && (u.garrison || u.entrench > 0 || m.concealed(u.x, u.y))) || (u.gun && !u.moving) || u.stat || (u.veh && !u.moving && woods);
             if (camo && this.time > u.revealT) {
@@ -9596,7 +10251,8 @@ WSZ.SPLASH_IMG =
               let near = dr >= 999;
               if (!near)
                 this.unitsNear(u.x, u.y, dr + 3, e => {
-                  if (!near && !e.dead && e.side === side && Math.hypot(e.x - u.x, e.y - u.y) < (e.d.recon || e.d.sniper ? dr + 2 : dr)) near = true;
+                  if (!near && !e.dead && e.side === side && Math.hypot(e.x - u.x, e.y - u.y) < (e.d.recon || e.d.sniper || e.d.recce ? dr + 2 : dr))
+                    near = true;
                 });
               seen = near;
             }
@@ -9605,6 +10261,8 @@ WSZ.SPLASH_IMG =
           u.seen[side] = seen;
           if (seen) u.seenT[side] = this.time;
           if (side === PLAYER) this.trackKnown(u, seen);
+          // the ground marks of an enemy position that dug in out of view appear when the player's side sees the tile
+          if (side === PLAYER && u.digPend && V[i] && u.entrench > 0) this.digDecal(u, u.digPend);
         }
       }
       for (const id of this.known.keys()) {
@@ -9771,7 +10429,7 @@ WSZ.SPLASH_IMG =
     // A sniper team scans its sector from a halt: every enemy within its sight range is marked for OBSERVE.dur seconds,
     // also hidden ones (in woods, buildings, dug in). What it marks, the howitzers may fire at. Snipers see more than line troops.
     observe(u) {
-      if (!this.alive(u) || !u.d.sniper) return false;
+      if (!this.alive(u) || !(u.d.sniper || u.d.recce)) return false;
       if (this.swimming(u)) {
         this.notice('A sniper team cannot observe while it swims');
         return false;
@@ -9951,6 +10609,7 @@ WSZ.SPLASH_IMG =
               ai.ty = ai.route[ai.ri][1] + rand(-1.5, 1.5);
             } else if (dd < 2) {
               ai.mode = 'hold';
+              ai.arrivedT = this.time;
               ai.post = [u.x, u.y];
               if (ai.route && ai.routeEnd === 'hunt') {
                 ai.mode = 'hunt';
@@ -10138,50 +10797,194 @@ WSZ.SPLASH_IMG =
       if (kind === 'bm13' && !o.silent) this.after(o.delay || 0, () => AU().play('katyusha_launch', { vol: 0.5 }));
     }
     stukaStrike(x, y, side) {
+      this.airStrike(side, x, y);
+    }
+    // a pair of ground-attack aircraft: Ju 87 for the Germans, Il-2 for the Soviets. hp = hits of anti-aircraft fire it takes
+    airStrike(side, x, y) {
+      const model = side === PLAYER ? 'ju87' : 'il2';
       for (let k = 0; k < 2; k++) {
-        const ang = Math.atan2(-1, -1) + rand(-0.4, 0.4) + k * 0.25;
+        const ang = (side === PLAYER ? Math.atan2(-1, -1) : Math.atan2(1, 1)) + rand(-0.4, 0.4) + k * 0.25;
         const sx = x - Math.cos(ang) * 45,
           sy = y - Math.sin(ang) * 45;
         this.after(k * 1.8, () =>
           this.planes.push({
-            model: 'ju87',
+            model,
             side,
             x: sx,
             y: sy,
             z: 7,
             a: ang,
-            speed: 10,
+            speed: model === 'il2' ? 9 : 10,
             tx: x + rand(-1, 1),
             ty: y + rand(-1, 1),
             state: 'in',
             bombs: 2,
             t: 0,
-            siren: false
+            siren: false,
+            hp: model === 'il2' ? 4 : 3,
+            flak: 0
           })
         );
       }
+    }
+    // enemy ground-attack aircraft: from the second mission of a campaign, a pair of Il-2 every few minutes against a group
+    // of our units the enemy sees. Our anti-aircraft guns near the target make the strike miss or break off.
+    // ---- counter-attack force (DEC-029): units marked with K wait at their position. When an enemy attack has been
+    // stopped within 16 tiles of them, they launch by themselves and return to their start position afterwards.
+    updateCatk() {
+      const F = this.units.filter(u => !u.dead && u.catk && u.side === PLAYER && !u.carrier);
+      if (!F.length) return;
+      const now = this.time;
+      const stoppedAttacker = e => {
+        if (e.dead || e.side === PLAYER || e.stat || !e.seen[PLAYER] || e.d.cls === 'truck' || e.supplyMax) return false;
+        const ai = e.ai || {};
+        const attacking = ai.mode === 'attack' || ai.mode === 'hunt' || (ai.arrivedT && now - ai.arrivedT < 60) || now - e.lastFire < 8;
+        if (!attacking) return false;
+        return this.isFixed(e) || e.immob > 0 || (!e.moving && now - e.lastHit < 12) || (!e.moving && now - e.lastFire < 6);
+      };
+      const ready = [];
+      for (const u of F) {
+        const c = u.catk;
+        if (c.st === 'ready') {
+          if (u.order || u.moving) continue;
+          if (c.rehome) {
+            c.x = u.x;
+            c.y = u.y;
+            c.a = u.a;
+            c.rehome = false;
+          }
+          ready.push(u);
+        } else if (c.st === 'go') {
+          if (now - c.t0 > 80) {
+            c.st = 'back';
+            this.issueMove(u, c.x, c.y, 'amove');
+            this.notice('Counter-attack force returns to its position');
+          } else if (!u.order) {
+            let best = null,
+              bd = 10;
+            this.unitsNear(u.x, u.y, 10, e => {
+              if (e.dead || e.side === PLAYER || !e.seen[PLAYER] || e.d.cls === 'truck') return;
+              const dd = Math.hypot(e.x - u.x, e.y - u.y);
+              if (dd < bd) {
+                bd = dd;
+                best = e;
+              }
+            });
+            if (best) {
+              u.order = { type: 'amove', x: best.x, y: best.y, close: true };
+              this.pathTo(u, best.x, best.y);
+              if (!u.path) c.t0 = -999;
+            } else {
+              c.st = 'back';
+              this.issueMove(u, c.x, c.y, 'amove');
+              this.notice('Counter-attack done — the force returns to its position');
+            }
+          }
+        } else if (c.st === 'back') {
+          if (u.order) continue;
+          const dd = Math.hypot(c.x - u.x, c.y - u.y);
+          if (dd > 1.6 && now - (c.rt || -99) > 5) {
+            c.rt = now;
+            this.issueMove(u, c.x, c.y, 'amove');
+            c.tries = (c.tries || 0) + 1;
+            if (c.tries > 4) {
+              c.st = 'ready';
+              c.rehome = true;
+              c.tries = 0;
+            }
+          } else if (dd <= 1.6) {
+            u.order = { type: 'face', ang: c.a };
+            c.st = 'ready';
+            c.tries = 0;
+          }
+        }
+      }
+      if (!ready.length || now - (this.catkT || 0) < 90) return;
+      // the trigger: two stopped attackers, or one stopped tank, within 16 tiles of a waiting unit
+      const E = new Set();
+      for (const u of ready) {
+        this.unitsNear(u.catk.x, u.catk.y, 16, e => {
+          if (Math.hypot(e.x - u.catk.x, e.y - u.catk.y) <= 16 && stoppedAttacker(e)) E.add(e);
+        });
+      }
+      const L = [...E];
+      if (!(L.length >= 2 || L.some(e => this.isArmored(e)))) return;
+      let cx = 0,
+        cy = 0;
+      for (const e of L) {
+        cx += e.x;
+        cy += e.y;
+      }
+      cx /= L.length;
+      cy /= L.length;
+      const pts = this.formation(ready, cx, cy);
+      ready.forEach((u, i) => {
+        u.holdFire = false;
+        u.ambush = 0;
+        this.issueMove(u, pts[i][0], pts[i][1], 'amove');
+        if (u.order) u.order.close = true;
+        u.catk.st = 'go';
+        u.catk.t0 = now;
+        u.catk.tries = 0;
+      });
+      this.catkT = now;
+      this.notice(
+        `Counter-attack! ${ready.length} unit${ready.length > 1 ? 's launch' : ' launches'} against ${L.length} stopped enem${L.length > 1 ? 'ies' : 'y'}`
+      );
+      this.logEvent('radio', `Counter-attack force launched (${ready.length} units)`, cx, cy);
+      this.floaters.push({ x: cx, y: cy, text: 'CATK', t: 2.4, col: '#ffb060' });
+      AU().speak(U.pick(WSZ.ACK.catk));
+    }
+    updateEnemyAir() {
+      const m = this.mission;
+      if (this.over || this.demo || m.enemyAir === false || m.id === 'menu' || (m.enemyAir == null && (m.n || 1) < 2)) return;
+      if (this.airNext == null) this.airNext = this.time + ((m.enemyAir && m.enemyAir.first) || rand(150, 240));
+      if (this.time < this.airNext) return;
+      this.airNext = this.time + ((m.enemyAir && m.enemyAir.every) || rand(240, 360));
+      const seen = this.units.filter(u => !u.dead && u.side === PLAYER && !u.carrier && u.d.cls !== 'truck' && this.time - u.seenT[ENEMY] < 20);
+      if (seen.length < 2) return;
+      // the densest group: most of our units within 5 tiles, vehicles and guns count double
+      let best = null,
+        bs = 0;
+      for (const u of seen) {
+        let s = 0;
+        for (const v of seen) if (Math.hypot(v.x - u.x, v.y - u.y) < 5) s += v.veh || v.gun ? 2 : 1;
+        if (s > bs) {
+          bs = s;
+          best = u;
+        }
+      }
+      if (!best || bs < 3) return;
+      const tx = best.x,
+        ty = best.y;
+      this.msg('Air warning', 'Enemy aircraft approaching — Il-2 ground-attack planes! Anti-aircraft guns, stand by.', { side: PLAYER });
+      this.after(6, () => this.airStrike(ENEMY, tx, ty));
+      this.logEvent('enemy', 'Enemy air strike', tx, ty);
     }
     reconFlight(x, y, side) {
       const ang = Math.atan2(-1, -0.6);
       const sx = x - Math.cos(ang) * 40,
         sy = y - Math.sin(ang) * 40;
-      this.planes.push({ model: 'hs126', side, x: sx, y: sy, z: 6, a: ang, speed: 9, tx: x, ty: y, state: 'recon', bombs: 0, t: 0 });
+      this.planes.push({ model: 'hs126', side, x: sx, y: sy, z: 6, a: ang, speed: 9, tx: x, ty: y, state: 'recon', bombs: 0, t: 0, hp: 2, flak: 0 });
     }
     updatePlanes(dt) {
       const keep = [];
       for (const p of this.planes) {
         p.t += dt;
+        if (p.state !== 'down') this.flakFire(p, dt);
         const dToT = Math.hypot(p.tx - p.x, p.ty - p.y);
         if (p.state === 'in') {
           if (dToT < 12 && !p.siren) {
             p.siren = true;
-            AU().play('stuka_dive', { x: p.tx, y: p.ty });
+            AU().play(p.model === 'ju87' ? 'stuka_dive' : 'plane_pass', { x: p.tx, y: p.ty });
           }
           if (dToT < 12) p.z = Math.max(1.6, p.z - dt * 2.2);
           if (dToT < 2.2 + p.z * 0.15 && p.bombs > 0) {
+            // under anti-aircraft fire the bombs go wide
+            const sc = p.flak > 0 ? 2.6 : 1;
             for (let i = 0; i < p.bombs; i++) {
-              const bx = p.tx + rand(-0.9, 0.9) + Math.cos(p.a) * 0.5 * i,
-                by = p.ty + rand(-0.9, 0.9) + Math.sin(p.a) * 0.5 * i;
+              const bx = p.tx + rand(-0.9, 0.9) * sc + Math.cos(p.a) * 0.5 * i,
+                by = p.ty + rand(-0.9, 0.9) * sc + Math.sin(p.a) * 0.5 * i;
               this.proj.push({
                 kind: 'bomb',
                 x0: p.x,
@@ -10192,7 +10995,7 @@ WSZ.SPLASH_IMG =
                 z1: 0,
                 t: -i * 0.15,
                 T: 1.1,
-                w: WP.bomb,
+                w: p.model === 'il2' ? WP.bomb_su : WP.bomb,
                 side: p.side,
                 arc: 0.1,
                 src: null
@@ -10201,8 +11004,31 @@ WSZ.SPLASH_IMG =
             p.bombs = 0;
             p.state = 'out';
           }
-        } else if (p.state === 'out') {
+        } else if (p.state === 'out' || p.state === 'abort') {
           p.z = Math.min(7, p.z + dt * 2.5);
+        } else if (p.state === 'down') {
+          // shot down: it falls, trails smoke and explodes on the ground
+          p.z -= dt * 3.2;
+          p.a += dt * 0.4;
+          if (Math.random() < 0.6 && this.fx.onScreen(p.x, p.y))
+            this.fx.add({
+              type: 'smoke',
+              tex: U.pick(WSZ.Sprites.tex.smoke),
+              x: p.x,
+              y: p.y,
+              z: p.z,
+              vz: 0.2,
+              size: 0.5,
+              grow: 0.8,
+              life: rand(1.2, 2.2),
+              a0: 0.7,
+              wind: 1
+            });
+          if (p.z <= 0.2) {
+            this.explode(p.x, p.y, { dmg: 45, r: 1.5 }, 10, null, { size: 1.5 });
+            this.map.scorch(p.x, p.y, 1.2);
+            continue;
+          }
         } else if (p.state === 'recon') {
           if (dToT < 6 && !p.revealed) {
             p.revealed = true;
@@ -10220,6 +11046,95 @@ WSZ.SPLASH_IMG =
       this.planes = keep;
     }
 
+    // anti-aircraft guns of the other side fire at the aircraft while it is within their air range: hits bring it down,
+    // and an aircraft under fire before it releases its bombs breaks off with a good chance
+    flakFire(p, dt) {
+      const side = p.side === PLAYER ? ENEMY : PLAYER;
+      for (const u of this.units) {
+        if (u.dead || u.side !== side || u.carrier || u.moving || u.holdFire) continue;
+        const ws = u.weps.find(k => k.w.aa);
+        if (!ws) continue;
+        if ((u.gun && this.menAlive(u) === 0) || u.setupT < (u.d.setup || 2) || (u.ammoMax > 0 && u.ammo <= 0)) continue;
+        if (Math.hypot(p.x - u.x, p.y - u.y) > ws.w.aaRange) continue;
+        u.aaCd = (u.aaCd || 0) - dt;
+        if (u.aaCd > 0) continue;
+        const aa = ws.w.aa;
+        u.aaCd = (aa >= 1 ? 1.1 : 2.4) * rand(0.85, 1.15);
+        // the gun swings onto the aircraft and fires a burst
+        u.ta = Math.atan2(p.y - u.y, p.x - u.x);
+        u.lastFire = this.time;
+        if (u.ammoMax > 0) u.ammo = Math.max(0, u.ammo - 1);
+        const mz = this.muzzleOf(u, null);
+        const vis = u.side === PLAYER || u.seen.de;
+        if (vis) AU().play(aa >= 1 ? 'aa_gun' : 'cannon_big', { x: u.x, y: u.y, vol: 0.8 });
+        if (vis || this.fx.onScreen(p.x, p.y)) {
+          for (let k = 0; k < (aa >= 1 ? 3 : 1); k++) {
+            const ex = p.x + rand(-1.2, 1.2),
+              ey = p.y + rand(-1.2, 1.2),
+              ez = p.z + rand(-0.6, 0.6);
+            this.fx.tracer(mz[0], mz[1], mz[2], ex, ey, ez, 'rgba(255,230,160,0.95)');
+            this.fx.add({
+              type: 'smoke',
+              tex: U.pick(WSZ.Sprites.tex.smoke),
+              x: ex,
+              y: ey,
+              z: ez,
+              vz: 0.05,
+              size: 0.35,
+              grow: 0.6,
+              life: rand(0.8, 1.4),
+              a0: 0.6,
+              wind: 1
+            });
+          }
+          this.fx.muzzle(mz[0], mz[1], mz[2], u.ta, 1.0, false);
+        }
+        if (u.side === PLAYER && !this.demo && this.time - (this.flakT ?? -99) > 25) {
+          this.flakT = this.time;
+          AU().speak(U.pick(WSZ.ACK.flak));
+        }
+        p.flak = (p.flak || 0) + 1;
+        const low = p.z < 4;
+        if (Math.random() < 0.14 * aa * (low ? 1.5 : 1) * (1 - Math.min(0.6, u.supp / 140)) * (1 + 0.09 * u.rank)) {
+          p.hp = (p.hp ?? 3) - 1;
+          this.fx.puff(p.x, p.y, p.z, 'spark');
+          if (p.hp <= 0) this.shootDown(p, u);
+          else if (p.state === 'in' && Math.random() < 0.6) this.abortStrike(p);
+        } else if (p.state === 'in' && p.flak >= 2 && Math.random() < 0.3) this.abortStrike(p);
+        if (p.state === 'down') break;
+      }
+    }
+    abortStrike(p) {
+      p.state = 'abort';
+      p.bombs = 0;
+      if (this.demo) return;
+      if (p.side === PLAYER) this.notice('Stukas break off — anti-aircraft fire over the target');
+      else this.notice('Enemy aircraft break off under our anti-aircraft fire!');
+    }
+    shootDown(p, u) {
+      p.state = 'down';
+      p.bombs = 0;
+      p.speed *= 0.8;
+      AU().play('explosion_med', { x: p.x, y: p.y, vol: 0.7 });
+      this.fx.explosion(p.x, p.y, 0.8, { z: p.z });
+      if (this.demo) return;
+      this.stats.planesDown = this.stats.planesDown || { de: 0, su: 0 };
+      this.stats.planesDown[p.side]++;
+      const name = p.model === 'ju87' ? 'Stuka' : p.model === 'il2' ? 'Il-2' : 'aircraft';
+      if (p.side === PLAYER) {
+        this.notice(`${name} shot down by enemy anti-aircraft fire!`);
+        this.logEvent('loss', `${name} shot down`, p.x, p.y);
+      } else {
+        this.notice(`Enemy ${name} shot down by ${u ? u.d.short : 'our flak'}!`);
+        this.logEvent('kill', `Enemy ${name} shot down`, p.x, p.y);
+        this.earn(40, p.x, p.y, 'kill');
+        if (u) {
+          u.kills++;
+          u.xp += 1.5;
+        }
+      }
+    }
+
     // ================================================================= field engineering
     engineersNear(u) {
       let ok = false;
@@ -10235,6 +11150,7 @@ WSZ.SPLASH_IMG =
         u.digP = 0;
         u.idleT = 0;
         u.digForce = false;
+        u.digPend = 0;
         return;
       }
       if (u.order && (u.order.type === 'build' || u.order.type === 'repair' || u.order.type === 'breach')) return;
@@ -10267,6 +11183,12 @@ WSZ.SPLASH_IMG =
     digDecal(u, level) {
       const m = this.map,
         snow = m.snowCover >= 0.5;
+      // an enemy position out of the player's view leaves no mark on the ground until the player's side sees the tile
+      if (u.side !== PLAYER && !this.mission.noFog && !this.vis[PLAYER][m.idx(U.clamp(u.x | 0, 0, m.w - 1), U.clamp(u.y | 0, 0, m.h - 1))]) {
+        u.digPend = level;
+        return;
+      }
+      u.digPend = 0;
       const earth = snow ? 'rgba(96,84,72,0.55)' : 'rgba(60,46,32,0.5)',
         bag = snow ? 'rgba(206,200,184,0.9)' : 'rgba(178,158,116,0.9)';
       const ring = (g, x, y, rx, ry, n) => {
@@ -10364,12 +11286,47 @@ WSZ.SPLASH_IMG =
       });
       return this.makeSite(type, x, y, { x: cx / engs.length, y: cy / engs.length });
     }
-    orderBuild(units, type, x, y) {
+    // the nearest unfinished construction site within r tiles of (x, y)
+    siteNear(x, y, r) {
+      let best = null,
+        bd = r;
+      for (const st of this.sites) {
+        if (st.done) continue;
+        const d = Math.hypot(st.x - x, st.y - y);
+        if (d < bd) {
+          bd = d;
+          best = st;
+        }
+      }
+      return best;
+    }
+    // no engineer works on this site
+    siteIdle(st) {
+      return !this.units.some(u => !u.dead && u.order && u.order.type === 'build' && u.order.site === st);
+    }
+    // the engineers go back to the nearest unfinished site and finish it (no new stores)
+    resumeWorks(units) {
+      const engs = units.filter(u => u.d.engineer && !u.dead && u.side === PLAYER);
+      if (!engs.length) return false;
+      let cx = 0,
+        cy = 0;
+      for (const u of engs) {
+        cx += u.x / engs.length;
+        cy += u.y / engs.length;
+      }
+      const st = this.siteNear(cx, cy, 1e9);
+      if (!st) {
+        this.notice('No unfinished works');
+        return false;
+      }
+      return this.orderBuild(engs, st.type, st.x, st.y, st);
+    }
+    orderBuild(units, type, x, y, at) {
       const engs = units.filter(u => u.d.engineer && !u.dead && u.side === PLAYER);
       const B = BUILD[type];
       if (!engs.length || !B) return false;
-      // resume an unfinished site of the same type at this spot without paying again
-      let site = this.sites.find(st => !st.done && st.type === type && Math.hypot(st.x - x, st.y - y) < (B.span ? 3 : 1.6));
+      // resume an unfinished site (the one given, else one of the same type at this spot) without paying again
+      let site = at && !at.done ? at : this.sites.find(st => !st.done && st.type === type && Math.hypot(st.x - x, st.y - y) < (B.span ? 3 : 1.6));
       if (!site) {
         const plan = this.previewSite(type, x, y, engs);
         if (plan.bad) {
@@ -10788,6 +11745,41 @@ WSZ.SPLASH_IMG =
         }
         if (n) this.attached.push(n + ' leFH 18 howitzers');
       }
+      const n = m.n || 1;
+      // anti-aircraft guns: one Flak 38 behind the main body (two from the fourth mission)
+      if (m.playerFlak !== false && !pl.some(u => u.d.aa)) {
+        let k = 0;
+        for (const s of n >= 4 ? [-1, 1] : [1]) {
+          const p = clear(P[0] - dx * 3 + px * s * 2.5, P[1] - dy * 3 + py * s * 2.5, en, keep);
+          if (p) {
+            this.spawn('flak38', PLAYER, p[0], p[1], face);
+            k++;
+          }
+        }
+        if (k) this.attached.push(k + ' Flak 38 AA gun' + (k > 1 ? 's' : ''));
+      }
+      // reconnaissance: a Kübelwagen with a recce team aboard, on the flank of the main body
+      if (m.playerRecce !== false && !pl.some(u => u.d.recce || u.d.jeep)) {
+        const p = clear(P[0] - dx * 1.5 - px * 4, P[1] - dy * 1.5 - py * 4, en, keep);
+        if (p) {
+          const jeep = this.spawn('kubel', PLAYER, p[0], p[1], face);
+          const team = this.spawn('aufkl', PLAYER, p[0], p[1], face);
+          if (jeep && team) this.embark(team, jeep);
+          this.attached.push('1 recce team in a Kübelwagen');
+        }
+      }
+      // rocket artillery: a Nebelwerfer battery behind the howitzers, from the third mission
+      if (m.playerRockets !== false && n >= 3 && !pl.some(u => u.weps.some(ws => ws.w.kind === 'rocket'))) {
+        let k = 0;
+        for (const s of [-1, 1]) {
+          const p = clear(P[0] - dx * 6.5 + px * s * 2.2, P[1] - dy * 6.5 + py * s * 2.2, en, keep);
+          if (p) {
+            this.spawn('nbw41', PLAYER, p[0], p[1], face);
+            k++;
+          }
+        }
+        if (k) this.attached.push(k + ' Nebelwerfer 41 rocket launcher' + (k > 1 ? 's' : ''));
+      }
       if (!en.length) return;
       // the enemy: sniper pairs in the woods along his forward edge, and a howitzer battery behind it
       const nS = m.enemySnipers != null ? m.enemySnipers : 2;
@@ -10836,6 +11828,45 @@ WSZ.SPLASH_IMG =
         // a battery behind the enemy line: at least 20 tiles from every player unit (n1: the enemy centroid is near the bridgehead group)
         const p = clear(E[0] + dx * 6, E[1] + dy * 6, pl, 20);
         if (p) this.spawn('m30', ENEMY, p[0], p[1], face + Math.PI);
+      }
+      // enemy anti-aircraft guns beside his battery, else behind his centre (two from the third mission)
+      if (m.enemyFlak !== false && !en.some(u => u.d.aa)) {
+        const bat = this.units.find(u => !u.dead && u.side === ENEMY && this.isArtyUnit(u) && u.d.move === 'inf');
+        const cx = bat ? bat.x : E[0] + dx * 4,
+          cy = bat ? bat.y : E[1] + dy * 4;
+        for (const s of n >= 3 ? [-1, 1] : [1]) {
+          const p = clear(cx + px * s * 3, cy + py * s * 3, pl, 18);
+          if (p) this.spawn('k61', ENEMY, p[0], p[1], face + Math.PI, { entrench: true, ai: { mode: 'hold', post: [p[0], p[1]], leash: 1 } });
+        }
+      }
+      // enemy rocket battery far behind his line, from the second mission
+      if (m.enemyRockets !== false && n >= 2 && !en.some(u => u.weps.some(ws => ws.w.kind === 'rocket'))) {
+        const p = clear(E[0] + dx * 10, E[1] + dy * 10, pl, 24);
+        if (p) this.spawn('bm13', ENEMY, p[0], p[1], face + Math.PI, { ai: { mode: 'hold', post: [p[0], p[1]], leash: 1 } });
+      }
+      // enemy scouts: a team in ambush in the woods between the lines, its jeep parked behind it
+      if (m.enemyRecce !== false && !en.some(u => u.d.recce)) {
+        const L = Math.hypot(E[0] - P[0], E[1] - P[1]),
+          fx0 = P[0] + dx * 0.55 * L,
+          fy0 = P[1] + dy * 0.55 * L;
+        let best = null,
+          bs = -1e9;
+        for (const s of [-1, 1]) {
+          const p = M.nearestPassable(U.clamp((fx0 + px * s * 7) | 0, 2, M.w - 3), U.clamp((fy0 + py * s * 7) | 0, 2, M.h - 3), 'inf');
+          if (!p) continue;
+          let sc = 0;
+          for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) if (M.inb(p[0] + ox, p[1] + oy) && M.treeAt[M.idx(p[0] + ox, p[1] + oy)] > 0) sc++;
+          if (pl.some(u => Math.hypot(u.x - p[0], u.y - p[1]) < 10)) sc -= 50;
+          if (sc > bs) {
+            bs = sc;
+            best = [p[0] + 0.5, p[1] + 0.5];
+          }
+        }
+        if (best && bs > -40) {
+          this.spawn('razvedka', ENEMY, best[0], best[1], face + Math.PI, { ai: { mode: 'ambush', r: 3.5, post: best, leash: 1 } });
+          const q = clear(best[0] + dx * 3, best[1] + dy * 3, pl, 10);
+          if (q) this.spawn('gaz67', ENEMY, q[0], q[1], face + Math.PI, { ai: { mode: 'hold', post: q, leash: 0.5 } });
+        }
       }
     }
     // ---------------------------------------------------------------- reserves: credits buy more of the task force's own unit types
@@ -10974,6 +12005,8 @@ WSZ.SPLASH_IMG =
       u.order = null;
       u.path = null;
       u.target = null;
+      if (u.plan && u.side === PLAYER) this.notice(`TGT ${u.plan.id}: ${u.d.short} hitched up — target cleared`);
+      u.plan = null;
       u.entrench = 0;
       u.digP = 0;
       u.tslots = null;
@@ -11243,6 +12276,8 @@ WSZ.SPLASH_IMG =
         earned: this.earned,
         incomeT: this.incomeT,
         aarT: this.aarT,
+        airNext: this.airNext == null ? null : this.airNext,
+        catkT: this.catkT || 0,
         supT: this.supT,
         tgtSeq: this.tgtSeq,
         teamSeq: this.teamSeq,
@@ -11296,6 +12331,8 @@ WSZ.SPLASH_IMG =
       this.earned = S.earned;
       this.incomeT = S.incomeT || 0;
       this.aarT = S.aarT || 0;
+      this.airNext = S.airNext == null ? null : S.airNext;
+      this.catkT = S.catkT || 0;
       // ---- map
       M.flags.set(new Uint16Array(d64(S.map.flags).buffer));
       M.treeAt.set(d64(S.map.treeAt));
@@ -12333,6 +13370,15 @@ WSZ.SPLASH_IMG =
           ctx.fillRect(ix - 17, iy - 1, 34, 5);
           ctx.fillStyle = '#9cd2ff';
           ctx.fillRect(ix - 16, iy, 32 * f, 3);
+          if (g.siteIdle(st)) {
+            ctx.font = '700 9px Bahnschrift, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = 'rgba(0,0,0,0.65)';
+            ctx.fillText('UNFINISHED', ix + 1, iy - 3);
+            ctx.fillStyle = '#ffe9a0';
+            ctx.fillText('UNFINISHED', ix, iy - 4);
+            ctx.textAlign = 'left';
+          }
         } else {
           const ix = U.isoX(st.x, st.y),
             iy = U.isoY(st.x, st.y, 0) - 14;
@@ -12494,6 +13540,11 @@ WSZ.SPLASH_IMG =
       }
       // depot
       if (g.depot) this.groundEllipse(ctx, g.depot.x, g.depot.y, g.depot.r, 'rgba(160,200,120,0.35)', 1.5, null, [3, 5]);
+      // counter-attack forces: a faint ring at every home position
+      for (const u of g.units) {
+        if (!u.dead && u.catk && u.side === WSZ.PLAYER && !g.sel.includes(u))
+          this.groundEllipse(ctx, u.catk.x, u.catk.y, 1.1, 'rgba(255,200,90,0.25)', 1, null, [3, 3]);
+      }
       // selection
       for (const u of g.sel) {
         if (u.dead || u.garrison) continue;
@@ -12535,6 +13586,39 @@ WSZ.SPLASH_IMG =
         }
         if (u.order && u.order.type === 'barrage') {
           this.groundEllipse(ctx, u.order.x, u.order.y, 1.6, 'rgba(255,120,80,0.6)', 1.5, null, [4, 3]);
+        }
+        if (u.order && u.order.type === 'patrol') {
+          // the patrol route: a dashed loop through the waypoints, the next waypoint bright
+          const P = u.order.pts;
+          ctx.strokeStyle = 'rgba(140,200,255,0.55)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          for (let i = 0; i < P.length; i++) {
+            const q = P[i];
+            if (i) ctx.lineTo(U.isoX(q[0], q[1]), U.isoY(q[0], q[1], 0));
+            else ctx.moveTo(U.isoX(q[0], q[1]), U.isoY(q[0], q[1], 0));
+          }
+          ctx.closePath();
+          ctx.stroke();
+          ctx.setLineDash([]);
+          for (let i = 0; i < P.length; i++)
+            this.groundEllipse(ctx, P[i][0], P[i][1], 0.35, i === u.order.i ? 'rgba(200,240,255,0.9)' : 'rgba(140,200,255,0.6)', 1.2);
+        }
+        if (u.catk) {
+          // counter-attack force: the home ring, and a line back to it while the force is away
+          const c = u.catk;
+          this.groundEllipse(ctx, c.x, c.y, 1.1, c.st === 'ready' ? 'rgba(255,200,90,0.6)' : 'rgba(255,150,60,0.85)', 1.4, null, [3, 3]);
+          if (c.st !== 'ready') {
+            ctx.strokeStyle = 'rgba(255,170,70,0.45)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([2, 4]);
+            ctx.beginPath();
+            ctx.moveTo(U.isoX(u.x, u.y), U.isoY(u.x, u.y, 0));
+            ctx.lineTo(U.isoX(c.x, c.y), U.isoY(c.x, c.y, 0));
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
         }
       }
       // hovered enemy
@@ -12870,7 +13954,9 @@ WSZ.SPLASH_IMG =
         if (u.pinned) gl += ' !';
         if (u.immob > 0) gl += ' ⨯';
         if (u.entrench > 0) gl += u.entrench >= 2 ? ' ⛉⛉' : ' ⛉';
-        if (u.holdFire) gl += ' ⊘';
+        if (u.holdFire) gl += u.ambush ? ' ⊘AMB' : ' ⊘';
+        if (u.catk) gl += u.catk.st === 'ready' ? ' ↯' : ' ↯!';
+        if (u.order && u.order.type === 'patrol') gl += ' ⟲';
         if ((u.cargo && u.cargo.length) || u.towing) gl += ' ▣' + (u.cargo ? u.cargo.length : 0) + (u.towing ? '+⚙' : '');
         if (u.side === WSZ.PLAYER && (u.inf || u.gun) && !u.seen.su) gl += ' ◌';
         if (gl) {
@@ -13067,6 +14153,8 @@ WSZ.SPLASH_IMG =
       this.app = app;
       this.cv = app.canvas;
       this.mode = null;
+      this.patrolId = 0;
+      this.patrolSeq = 0;
       this.boxMode = false;
       this.keys = new Set();
       this.mouse = { x: -1, y: -1, in: false };
@@ -13124,6 +14212,7 @@ WSZ.SPLASH_IMG =
       window.addEventListener('blur', () => this.keys.clear());
     }
     setMode(m) {
+      if (m !== 'patrol') this.patrolId = 0;
       this.mode = m;
       this.app.ui.onMode(m);
       this.updateCursor();
@@ -13300,6 +14389,23 @@ WSZ.SPLASH_IMG =
         AU().play('ui_order');
         return;
       }
+      if (m === 'patrol') {
+        // P: every click adds a waypoint to the patrol route; Esc or a right-click ends the input
+        const L = sel.filter(u => !u.stat && !u.supplyMax && !g.isArtyUnit(u));
+        if (!L.length) {
+          AU().play('ui_error');
+          this.setMode(null);
+          return;
+        }
+        const first = !this.patrolId;
+        if (first) this.patrolId = ++this.patrolSeq;
+        g.order(L, 'patrol', { x: w.x, y: w.y, id: this.patrolId });
+        this.r.marker(w.x, w.y, '#9cd2ff');
+        AU().play('ui_order');
+        if (first) AU().speak(U.pick(WSZ.ACK.patrol));
+        this.app.ui.modeHint(`Patrol: ${U.isTouch ? 'tap' : 'click'} the next waypoint — Esc or right-click ends the route`);
+        return;
+      }
       if (m === 'barrage') {
         // B: howitzers fire a barrage, every other unit halts and supports by fire on the area
         const arty = sel.filter(u => g.isArtyUnit(u)),
@@ -13392,6 +14498,14 @@ WSZ.SPLASH_IMG =
           g.order(sel, 'repair', { bridge: br });
           this.r.marker(br.x, br.y, '#80c0ff');
           AU().play('ui_order');
+          return;
+        }
+        // an unfinished construction site: the engineers continue the works
+        const st = !forceAM && m !== 'amove' ? g.siteNear(w.x, w.y, 2.6) : null;
+        if (st && g.orderBuild(sel, st.type, st.x, st.y, st)) {
+          this.r.marker(st.x, st.y, '#9cd2ff');
+          AU().play('ui_order');
+          AU().speak(U.pick(['Back to work!', 'We finish it.', 'Engineers, continue!']));
           return;
         }
       }
@@ -13700,10 +14814,20 @@ WSZ.SPLASH_IMG =
         AU().play('ui_order');
       } else if (lk === 'l') {
         if (g.sel.some(u => u.d.engineer && !u.dead)) this.setMode(this.mode === 'breach' ? null : 'breach');
+        else if (g.sel.some(u => !u.dead && !u.stat && !u.supplyMax && !g.isArtyUnit(u))) {
+          g.order(g.sel, 'ambush');
+          AU().play('ui_click');
+          app.ui.refreshSel(true);
+        }
       } else if (lk === 'k') {
         if (g.sel.some(u => g.isArtyUnit(u))) {
           g.order(g.sel, 'cb');
           AU().play('ui_click');
+          app.ui.refreshSel(true);
+        } else if (g.sel.some(u => !u.dead && !u.stat && !u.supplyMax)) {
+          g.order(g.sel, 'catk');
+          AU().play('ui_order');
+          AU().speak(U.pick(['Counter-attack force, standing by.', 'We hold here and wait for the word.']));
           app.ui.refreshSel(true);
         }
       } else if (lk === 'r') {
@@ -13721,6 +14845,7 @@ WSZ.SPLASH_IMG =
         if (g.sel.some(u => u.d.engineer && !u.dead)) this.setMode(this.mode === 'repairbr' ? null : 'repairbr');
       } else if (lk === 'p') {
         if (g.sel.some(u => g.isArtyUnit(u))) this.setMode(this.mode === 'plantgt' ? null : 'plantgt');
+        else if (g.sel.some(u => !u.dead && !u.stat && !u.supplyMax)) this.setMode(this.mode === 'patrol' ? null : 'patrol');
       } else if (lk === 'd') {
         if (g.sel.some(u => g.isArtyUnit(u) && u.d.move === 'inf')) this.setMode(this.mode === 'smokefire' ? null : 'smokefire');
       } else if (lk === 't' || lk === 'w' || lk === 'o' || lk === 'm' || lk === 'n') {
@@ -13729,7 +14854,7 @@ WSZ.SPLASH_IMG =
         const bt = { t: 'trench', w: 'wire', o: 'hedge', m: 'mineat', n: 'mineap' }[lk];
         if (eng) this.setMode(this.mode === 'build:' + bt ? null : 'build:' + bt);
         else if (art && (lk === 'm' || lk === 'n')) this.setMode('mineshell:' + (lk === 'm' ? 'at' : 'ap'));
-        else if (lk === 'o' && g.sel.some(u => u.d.sniper && !u.dead)) {
+        else if (lk === 'o' && g.sel.some(u => (u.d.sniper || u.d.recce) && !u.dead)) {
           // O without engineers: the sniper teams observe
           g.order(g.sel, 'observe');
           this.app.ui.refreshSel(true);
@@ -25691,7 +26816,25 @@ WSZ.SPLASH_IMG =
   const CMD = {
     amove: { icon: 'amove', key: 'A', de: 'Attack-move', en: 'Move, engaging enemies on the way' },
     stop: { icon: 'stop', key: 'S', de: 'Stop', en: 'Cancel all orders' },
-    holdfire: { icon: 'holdfire', key: 'H', de: 'Hold fire', en: 'Hold fire / ambush (toggle)' },
+    holdfire: { icon: 'holdfire', key: 'H', de: 'Hold fire', en: 'Hold fire (toggle)' },
+    ambush: {
+      icon: 'ambush',
+      key: 'L',
+      de: 'Ambush',
+      en: 'Hold fire until the enemy is close, then open fire with everything: infantry with AT charges at 2.6 tiles, other units at 60% of their range (toggle)'
+    },
+    patrol: {
+      icon: 'patrol',
+      key: 'P',
+      de: 'Patrol',
+      en: 'Patrol a route: every click adds a waypoint, Esc ends the input — the unit walks the loop and fights what it meets'
+    },
+    catk: {
+      icon: 'catk',
+      key: 'K',
+      de: 'Counter-attack force',
+      en: 'Counter-attack force (toggle): the unit waits here and launches by itself when an enemy attack is stopped within 16 tiles, then returns'
+    },
     face: { icon: 'face', key: 'F', de: 'Face direction', en: 'Turn the front armour toward a point' },
     entrench: { icon: 'entrench', key: 'E', de: 'Dig in now', en: 'Start digging in immediately (units also dig in by themselves when they stand still)' },
     build_trench: { icon: 'trench', key: 'T', de: 'Trench line', en: 'Engineers dig a trench line across your front — 1 store' },
@@ -25751,6 +26894,12 @@ WSZ.SPLASH_IMG =
       key: 'Y',
       de: 'Repair bridge',
       en: 'Engineers rebuild a destroyed bridge so vehicles can cross again — 3 stores. Click the bridge'
+    },
+    resume: {
+      icon: 'resume',
+      key: '',
+      de: 'Continue works',
+      en: 'Engineers go back to the nearest unfinished construction site and finish it — no new stores. You can also right-click the site'
     },
     barrage: { icon: 'barrage', key: 'B', de: 'Barrage', en: 'Howitzers fire at an area' },
     support: {
@@ -27323,6 +28472,7 @@ ${sections}
       const t = U.isTouch ? 'tap' : 'click';
       if (m === 'amove') this.modeHint(`Attack-move: ${t} the destination`);
       else if (m === 'face') this.modeHint(`Face: ${t} the direction to face`);
+      else if (m === 'patrol') this.modeHint(`Patrol: ${t} the waypoints in order — Esc or right-click ends the route`);
       else if (m === 'barrage') this.modeHint(`Barrage / support by fire: ${t} the target area`);
       else if (m === 'plantgt') this.modeHint(`Planned target: ${t} the target area — the guns wait there and fire when an enemy is seen inside`);
       else if (m === 'smokefire') this.modeHint(`Smoke mission: ${t} where the smoke should blind the enemy`);
@@ -27611,6 +28761,7 @@ ${sections}
       el.classList.remove('empty');
       const list = ['amove', 'stop', 'holdfire'];
       if (sel.some(u => !u.inf && !u.stat)) list.push('face');
+      if (sel.some(u => !u.stat && !u.supplyMax && !g.isArtyUnit(u))) list.push('ambush', 'patrol', 'catk');
       if (sel.some(u => WSZ.canDig(u) && u.entrench < 2)) list.push('entrench');
       if (sel.some(u => u.garrison)) list.push('unload');
       if (sel.some(u => g.carriable(u)) && g.units.some(t => !t.dead && t.side === 'de' && g.isTransport(t))) list.push('board');
@@ -27622,8 +28773,9 @@ ${sections}
       if (sel.some(u => u.d.engineer)) {
         list.push('breach', 'build_trench', 'build_wire', 'build_hedge', 'build_mineat', 'build_mineap', 'build_footbridge');
         if (g.map.bridges.some(b => !b.alive)) list.push('repairbr');
+        if (g.sites.some(st => !st.done)) list.push('resume');
       }
-      if (sel.some(u => u.d.sniper)) list.push('observe');
+      if (sel.some(u => u.d.sniper || u.d.recce)) list.push('observe');
       if (sel.some(u => !u.stat && !u.supplyMax) && g.units.some(t => !t.dead && t.side === 'de' && t.supplyMax)) list.push('resupply');
       if (sel.some(u => g.isArtyUnit(u) && u.d.move === 'inf')) list.push('shell_at', 'shell_ap');
       if (U.isTouch) list.push('deselect');
@@ -27638,7 +28790,15 @@ ${sections}
         const modeOf = k =>
           k === 'support'
             ? 'barrage'
-            : k === 'amove' || k === 'face' || k === 'barrage' || k === 'breach' || k === 'plantgt' || k === 'smokefire' || k === 'board' || k === 'repairbr'
+            : k === 'amove' ||
+                k === 'face' ||
+                k === 'barrage' ||
+                k === 'breach' ||
+                k === 'plantgt' ||
+                k === 'smokefire' ||
+                k === 'board' ||
+                k === 'repairbr' ||
+                k === 'patrol'
               ? k
               : k.startsWith('build_')
                 ? `build:${k.slice(6)}`
@@ -27647,6 +28807,8 @@ ${sections}
                   : null;
         if (modeOf(k)) b.dataset.mode = modeOf(k);
         if (k === 'holdfire' && sel.every(u => u.holdFire)) b.classList.add('on');
+        if (k === 'ambush' && sel.filter(u => !u.stat && !u.supplyMax && !g.isArtyUnit(u)).every(u => u.ambush)) b.classList.add('on');
+        if (k === 'catk' && sel.filter(u => !u.stat && !u.supplyMax && !g.isArtyUnit(u)).every(u => u.catk)) b.classList.add('on');
         if (k === 'cb' && sel.filter(u => g.isArtyUnit(u)).every(u => u.cb !== false)) b.classList.add('on');
         b.addEventListener('click', () => {
           AU().play('ui_click');
@@ -27900,7 +29062,7 @@ ${sections}
         fr = (M.flank || 0) + (M.rear || 0),
         allKills = st.killsInf + st.killsVeh + st.killsGun + st.killsBunker;
       const man = [
-        `Flank and rear kills: ${fr} (${M.rear || 0} from the rear). Kills on fixed enemies: ${M.fixedKills || 0}. Kills in a crossfire: ${M.crossKills || 0}. Combined-arms kills: ${M.combined || 0}.`,
+        `Flank and rear kills: ${fr} (${M.rear || 0} from the rear). Kills on fixed enemies: ${M.fixedKills || 0}. Kills in a crossfire: ${M.crossKills || 0}. Combined-arms kills: ${M.combined || 0}${M.arms ? ` (most arms in one fight: ${M.arms})` : ''}.`,
         `Enemies fixed by our fire: ${M.fixed || 0}. Crossfires: ${M.crossfire || 0}.`,
         `Tanks lost with no infantry within 6 tiles: ${M.tankAlone || 0}.`,
         M.bonus ? `Manoeuvre earned ${M.bonus} extra credits.` : null,
@@ -28662,7 +29824,7 @@ ${sections}
   addEventListener('appinstalled', function () { ev = null; b.style.display = 'none'; });
   b.addEventListener('click', function () { if (!ev) return; ev.prompt(); ev.userChoice.finally(function () { ev = null; b.style.display = 'none'; }); });
   // an installed app can stay in memory for days: look for a newer build and offer it on the main menu (never in a battle)
-  var BUILD = '49c4fc4319', upd = null, u = document.getElementById('pwa-update');
+  var BUILD = '576b8dc999', upd = null, u = document.getElementById('pwa-update');
   function check() {
     fetch('version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
       if (v && v.build && v.build !== BUILD) upd = v.build;
