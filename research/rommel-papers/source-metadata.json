@@ -1,0 +1,139 @@
+{
+  "source": "https://archive.org/details/ROMMELPAPERS",
+  "text_file": "ROMMEL_PAPERS_djvu.txt",
+  "metadata": {
+    "identifier": "ROMMELPAPERS",
+    "mediatype": "texts",
+    "collection": [
+      "printcollection",
+      "universityofvictorialibraries",
+      "toronto"
+    ],
+    "creator": "Rommel, Erwin, 1891-1944",
+    "date": "1953-01-01T00:00:00Z",
+    "description": "Edited by B.H. Liddell Hart; with the assistance of Lucie-Maria Rommel, Manfred Rommel, and Fritz Bayerlein; translated by Paul Findlay. 545 pages, 8 unnumbered leaves of plates: illustrations, maps (2 folded, 2 on lining papers); 22 cm",
+    "language": "eng",
+    "scanner": "Internet Archive HTML5 Uploader 1.6.3",
+    "subject": [
+      "World War, 1939-1945;Campaigns;Italy;North Africa",
+      "1939-1945",
+      "Campaigns Italy",
+      "Africa",
+      "North"
+    ],
+    "title": "The Rommel papers",
+    "publicdate": "2018-03-02 16:18:06",
+    "uploader": "digitization@uvic.ca",
+    "addeddate": "2018-03-02 16:18:06",
+    "identifier-access": "http://archive.org/details/ROMMELPAPERS",
+    "identifier-ark": "ark:/13960/t7qp2nm57",
+    "ppi": "600",
+    "backup_location": "ia906700_2",
+    "year": "1953",
+    "contributor": "University of Victoria Libraries",
+    "publisher": "London: Collins",
+    "ocr_module_version": "0.0.21",
+    "ocr_converted": "abbyy-to-hocr 1.1.37",
+    "page_number_confidence": "99",
+    "page_number_module_version": "1.0.5",
+    "pdf_degraded": "invalid-jp2-headers",
+    "pdf_module_version": "0.0.25"
+  },
+  "files": [
+    {
+      "name": "ROMMELPAPERS_archive.torrent",
+      "format": "Archive BitTorrent",
+      "size": "38345"
+    },
+    {
+      "name": "ROMMELPAPERS_files.xml",
+      "format": "Metadata",
+      "size": null
+    },
+    {
+      "name": "ROMMELPAPERS_meta.sqlite",
+      "format": "Metadata",
+      "size": "202752"
+    },
+    {
+      "name": "ROMMELPAPERS_meta.xml",
+      "format": "Metadata",
+      "size": "1716"
+    },
+    {
+      "name": "ROMMEL_PAPERS.epub",
+      "format": "EPUB",
+      "size": "67217919"
+    },
+    {
+      "name": "ROMMEL_PAPERS.pdf",
+      "format": "Image Container PDF",
+      "size": "845969757"
+    },
+    {
+      "name": "ROMMEL_PAPERS_abbyy.gz",
+      "format": "Abbyy GZ",
+      "size": "21782776"
+    },
+    {
+      "name": "ROMMEL_PAPERS_chocr.html.gz",
+      "format": "chOCR",
+      "size": "19005290"
+    },
+    {
+      "name": "ROMMEL_PAPERS_daisy.zip",
+      "format": "Daisy",
+      "size": "639805"
+    },
+    {
+      "name": "ROMMEL_PAPERS_djvu.txt",
+      "format": "DjVuTXT",
+      "size": "1710166"
+    },
+    {
+      "name": "ROMMEL_PAPERS_djvu.xml",
+      "format": "Djvu XML",
+      "size": "19898331"
+    },
+    {
+      "name": "ROMMEL_PAPERS_hocr.html",
+      "format": "hOCR",
+      "size": "39014815"
+    },
+    {
+      "name": "ROMMEL_PAPERS_hocr_pageindex.json.gz",
+      "format": "OCR Page Index",
+      "size": "7341"
+    },
+    {
+      "name": "ROMMEL_PAPERS_hocr_searchtext.txt.gz",
+      "format": "OCR Search Text",
+      "size": "542563"
+    },
+    {
+      "name": "ROMMEL_PAPERS_jp2.zip",
+      "format": "Single Page Processed JP2 ZIP",
+      "size": "680818717"
+    },
+    {
+      "name": "ROMMEL_PAPERS_page_numbers.json",
+      "format": "Page Numbers JSON",
+      "size": "102604"
+    },
+    {
+      "name": "ROMMEL_PAPERS_scandata.xml",
+      "format": "Scandata",
+      "size": "199856"
+    },
+    {
+      "name": "ROMMEL_PAPERS_text.pdf",
+      "format": "Additional Text PDF",
+      "size": "93920119"
+    },
+    {
+      "name": "__ia_thumb.jpg",
+      "format": "JPEG Thumb",
+      "size": "8693"
+    }
+  ]
+}
