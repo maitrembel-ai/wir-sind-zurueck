@@ -382,7 +382,7 @@ button{font-family:var(--font);color:var(--ink);cursor:pointer}
       <button class="btn" id="m-settings">Settings<small>Sound · graphics · controls</small></button>
       <button class="btn" id="m-about">How to Play<small>Controls · about</small></button>
     </div>
-    <div class="ver">WSZ · v1.0 · built 2026-12-04 12:49</div>
+    <div class="ver">WSZ · v1.0 · built 2026-12-06 20:47</div>
   </div>
 
   <div id="scr-campaign" class="screen hidden">
@@ -11660,7 +11660,11 @@ WSZ.SPLASH_IMG =
     attachGeneric() {
       const m = this.mission;
       this.attached = [];
+      // what the intelligence picture reports about the enemy additions (shown in the OPORD, 1a)
+      this.enemyNotes = [];
       if (this.demo || m.id === 'menu') return;
+      if (m.enemyAir !== false && (m.enemyAir != null || (m.n || 1) >= 2))
+        this.enemyNotes.push('Il-2 ground-attack aircraft are expected over the battlefield');
       const pl = this.units.filter(u => u.side === PLAYER && !u.dead),
         en = this.units.filter(u => u.side === ENEMY && !u.dead);
       if (!pl.length) return;
@@ -11769,7 +11773,7 @@ WSZ.SPLASH_IMG =
         }
       }
       // rocket artillery: a Nebelwerfer battery behind the howitzers, from the third mission
-      if (m.playerRockets !== false && n >= 3 && !pl.some(u => u.weps.some(ws => ws.w.kind === 'rocket'))) {
+      if (m.playerRockets !== false && (m.playerRockets === true || n >= 3) && !pl.some(u => u.weps.some(ws => ws.w.kind === 'rocket'))) {
         let k = 0;
         for (const s of [-1, 1]) {
           const p = clear(P[0] - dx * 6.5 + px * s * 2.2, P[1] - dy * 6.5 + py * s * 2.2, en, keep);
@@ -11834,16 +11838,26 @@ WSZ.SPLASH_IMG =
         const bat = this.units.find(u => !u.dead && u.side === ENEMY && this.isArtyUnit(u) && u.d.move === 'inf');
         const cx = bat ? bat.x : E[0] + dx * 4,
           cy = bat ? bat.y : E[1] + dy * 4;
+        let ka = 0;
         for (const s of n >= 3 ? [-1, 1] : [1]) {
           const p = clear(cx + px * s * 3, cy + py * s * 3, pl, 18);
-          if (p) this.spawn('k61', ENEMY, p[0], p[1], face + Math.PI, { entrench: true, ai: { mode: 'hold', post: [p[0], p[1]], leash: 1 } });
+          if (p) {
+            this.spawn('k61', ENEMY, p[0], p[1], face + Math.PI, { entrench: true, ai: { mode: 'hold', post: [p[0], p[1]], leash: 1 } });
+            ka++;
+          }
+        }
+        if (ka) this.enemyNotes.push(ka > 1 ? '61-K anti-aircraft guns protect his battery' : 'a 61-K anti-aircraft gun protects his battery');
+      }
+      // enemy rocket battery far behind his line, from the second mission (or when the mission asks for it)
+      let enemyRockets = en.some(u => u.weps.some(ws => ws.w.kind === 'rocket'));
+      if (m.enemyRockets !== false && (m.enemyRockets === true || n >= 2) && !enemyRockets) {
+        const p = clear(E[0] + dx * 10, E[1] + dy * 10, pl, 24);
+        if (p) {
+          this.spawn('bm13', ENEMY, p[0], p[1], face + Math.PI, { ai: { mode: 'hold', post: [p[0], p[1]], leash: 1 } });
+          enemyRockets = true;
         }
       }
-      // enemy rocket battery far behind his line, from the second mission
-      if (m.enemyRockets !== false && n >= 2 && !en.some(u => u.weps.some(ws => ws.w.kind === 'rocket'))) {
-        const p = clear(E[0] + dx * 10, E[1] + dy * 10, pl, 24);
-        if (p) this.spawn('bm13', ENEMY, p[0], p[1], face + Math.PI, { ai: { mode: 'hold', post: [p[0], p[1]], leash: 1 } });
-      }
+      if (enemyRockets) this.enemyNotes.push('a Katyusha rocket launcher is reported behind his line');
       // enemy scouts: a team in ambush in the woods between the lines, its jeep parked behind it
       if (m.enemyRecce !== false && !en.some(u => u.d.recce)) {
         const L = Math.hypot(E[0] - P[0], E[1] - P[1]),
@@ -11864,6 +11878,7 @@ WSZ.SPLASH_IMG =
         }
         if (best && bs > -40) {
           this.spawn('razvedka', ENEMY, best[0], best[1], face + Math.PI, { ai: { mode: 'ambush', r: 3.5, post: best, leash: 1 } });
+          this.enemyNotes.push('scout teams lie in the woods between the lines');
           const q = clear(best[0] + dx * 3, best[1] + dy * 3, pl, 10);
           if (q) this.spawn('gaz67', ENEMY, q[0], q[1], face + Math.PI, { ai: { mode: 'hold', post: q, leash: 0.5 } });
         }
@@ -23928,6 +23943,9 @@ WSZ.SPLASH_IMG =
     music: 'battle',
     credits: 800,
     enemySnipers: 3,
+    enemyAir: { first: 240, every: 300 },
+    playerRockets: true,
+    enemyRockets: true,
     teaser:
       'One large battlefield, one operation: three shaping operations, one decisive blow on the Znamenka rail junction, and a supply point to keep alive — against an enemy whose next move you have to read from the intelligence picture.',
     brief: [
@@ -24948,6 +24966,7 @@ WSZ.SPLASH_IMG =
     sniper: false,
     playerArty: false,
     enemyArty: false,
+    playerRockets: true,
     teaser:
       'A defence on the Lama in deep snow. The Soviet winter offensive is coming: read where his main effort will fall, deny him the picture he needs, and meet him with your counterattack force — until the relief arrives.',
     brief: [
@@ -28227,7 +28246,7 @@ ${sections}
       return `<div class="hdr"><span>SECRET</span><span>${grp} · Operation Order No. ${m.n}</span></div>
         <h2>${esc(m.title)}</h2><div class="dl">${esc(m.date)} — ${esc(m.place)}</div>
         <h4>1. Situation</h4>${P(B.general)}${extra ? `<p style="border-left:3px solid #8a2a1a;padding-left:8px">${esc(extra)}</p>` : ''}
-        <h5>1a. Enemy forces</h5>${P(B.enemy)}
+        <h5>1a. Enemy forces</h5>${P(B.enemy)}${g && g.enemyNotes && g.enemyNotes.length ? `<p><b>Also reported:</b> ${esc(g.enemyNotes.map(s => s[0].toUpperCase() + s.slice(1)).join('. '))}.</p>` : ''}
         <h5>1b. Own forces</h5>${P(B.own)}
         <p class="forces"><b>Task organisation:</b> ${taskOrg}</p>
         <p class="forces"><b>Fire support:</b> ${esc((m.support || []).join(' · '))}</p>${res}
@@ -29824,7 +29843,7 @@ ${sections}
   addEventListener('appinstalled', function () { ev = null; b.style.display = 'none'; });
   b.addEventListener('click', function () { if (!ev) return; ev.prompt(); ev.userChoice.finally(function () { ev = null; b.style.display = 'none'; }); });
   // an installed app can stay in memory for days: look for a newer build and offer it on the main menu (never in a battle)
-  var BUILD = '576b8dc999', upd = null, u = document.getElementById('pwa-update');
+  var BUILD = 'f9126a7d31', upd = null, u = document.getElementById('pwa-update');
   function check() {
     fetch('version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
       if (v && v.build && v.build !== BUILD) upd = v.build;
