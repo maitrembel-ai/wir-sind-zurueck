@@ -101,8 +101,9 @@ button{font-family:var(--font);color:var(--ink);cursor:pointer}
 #minimap{width:100%;height:100%;display:block;cursor:crosshair}
 #selpanel{flex:1 1 auto;min-height:calc(var(--u)*1.9);max-width:620px;padding:8px 10px;display:flex;gap:10px;align-items:stretch;font-size:clamp(11px,1.6vmin,14px)}
 #selpanel.empty{opacity:.0;pointer-events:none}
-.portrait{flex:0 0 calc(var(--u)*2.1);background:radial-gradient(ellipse at 50% 60%,#4d5341,#22251c);border:1px solid var(--edge);display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:2px}
-.portrait canvas{width:92%;height:auto;max-height:94%;object-fit:contain}
+.portrait{flex:0 0 calc(var(--u)*2.1);background:radial-gradient(ellipse at 50% 60%,#4d5341,#22251c);border:1px solid var(--edge);position:relative;overflow:hidden;border-radius:2px}
+/* The portrait fits the card. It never sets the height of the card (DEC-057). */
+.portrait canvas{position:absolute;inset:3%;width:94%;height:94%;object-fit:contain}
 .sinfo{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
 .sinfo .nm{font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sinfo .ty{color:var(--ink2);font-size:.85em}
@@ -119,6 +120,26 @@ button{font-family:var(--font);color:var(--ink);cursor:pointer}
 .mu .bar{height:4px}
 .mu.dm i{background:#e0c040!important}.mu.cr i{background:#e04a30!important}
 #cmdpanel{display:grid;grid-template-columns:repeat(4,var(--u));grid-auto-rows:var(--u);gap:5px;padding:6px;flex:0 0 auto}
+/* Touch screens (DEC-057): the unit card is a strip of two lines. A tap on the card opens the full card. The command panel has 2 rows. */
+.touch #cmdpanel{margin-left:auto}
+.touch #selpanel:not(.open){min-height:0;max-width:460px;padding:4px 14px 4px 8px;gap:8px}
+.touch #selpanel:not(.open) .portrait{flex-basis:calc(var(--u)*1.2)}
+.touch #selpanel:not(.open) .sinfo{display:grid;grid-template-columns:fit-content(60%) minmax(0,1fr);gap:3px 8px;align-items:center}
+.touch #selpanel:not(.open) .sinfo .nm{grid-row:1;grid-column:1}
+.touch #selpanel:not(.open) .sinfo .ty{display:none}
+.touch #selpanel:not(.open) .sinfo .st{grid-row:1;grid-column:2;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.touch #selpanel:not(.open) .sinfo .st::-webkit-scrollbar{display:none}
+.touch #selpanel:not(.open) .sinfo .st span{white-space:nowrap;flex:0 0 auto}
+.touch #selpanel:not(.open) .sinfo .bar{grid-column:1/-1;height:5px}
+.touch #selpanel:not(.open) .sinfo .bar.hp{grid-row:2}
+.touch #selpanel:not(.open) .sinfo .bar.am{grid-row:3}
+.touch #selpanel:not(.open) .multi{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none;scrollbar-width:none}
+.touch #selpanel:not(.open) .multi::-webkit-scrollbar{display:none}
+.touch #selpanel:not(.open) .mu{flex:0 0 auto}
+.touch #selpanel.open .sinfo .ty{display:block}
+.touch #selpanel .more{position:absolute;right:3px;top:50%;transform:translateY(-50%);font-size:10px;line-height:1;color:var(--dim);pointer-events:none}
+.touch #selpanel .more::before{content:"▴"}
+.touch #selpanel.open .more::before{content:"▾"}
 #cmdpanel.empty{visibility:hidden}
 #cmdpanel .ib{width:var(--u);height:var(--u)}
 #tooltip{position:absolute;pointer-events:none;padding:6px 9px;font-size:12px;max-width:260px;z-index:20;background:rgba(20,22,16,.94);border:1px solid var(--edge);color:var(--ink);line-height:1.3}
@@ -382,7 +403,7 @@ button{font-family:var(--font);color:var(--ink);cursor:pointer}
       <button class="btn" id="m-settings">Settings<small>Sound · graphics · controls</small></button>
       <button class="btn" id="m-about">How to Play<small>Controls · about</small></button>
     </div>
-    <div class="ver">WSZ · v1.0 · built 2026-12-06 20:47</div>
+    <div class="ver">WSZ · v1.0 · built 2026-12-07 22:47</div>
   </div>
 
   <div id="scr-campaign" class="screen hidden">
@@ -27122,6 +27143,14 @@ WSZ.SPLASH_IMG =
       );
       // touch tools
       if (U.isTouch) {
+        // the compact unit card (DEC-057): a tap on the card opens the full card
+        document.documentElement.classList.add('touch');
+        $('selpanel').addEventListener('click', e => {
+          if (e.target.closest('.mu')) return;
+          AU().play('ui_click');
+          const open = $('selpanel').classList.toggle('open');
+          this.selOpenKey = open ? this.selKey() : null;
+        });
         const tt = $('touchtools');
         const mk = (icon, title, fn, id) => {
           const b = document.createElement('button');
@@ -28536,7 +28565,8 @@ ${sections}
         gap = 6;
       const u = $('btn-menu').offsetHeight || 40;
       const top = Math.round($('top-btns').getBoundingClientRect().bottom + 10);
-      const bot = Math.round($('hud-bottom').getBoundingClientRect().bottom - (3 * u + 24) - 10);
+      const rows = this.cmdRows();
+      const bot = Math.round($('hud-bottom').getBoundingClientRect().bottom - (rows * (u + 5) + 7) - 10);
       const avail = Math.max(u, bot - top);
       // block of n buttons of size s: columns, rows, width, height
       const block = (n, s) => {
@@ -28560,10 +28590,19 @@ ${sections}
       }
       hud.style.setProperty('--railw', `${railW}px`);
     }
-    // The command panel grows in width, not in height: at most 3 rows, so the rail above it keeps its place.
+    // The command panel grows in width, not in height: at most 3 rows (2 on a touch screen, DEC-057), so the rail above it keeps its place.
+    cmdRows() {
+      return U.isTouch ? 2 : 3;
+    }
     cmdCols() {
-      const base = window.matchMedia('(max-height:520px)').matches ? 5 : 4;
-      $('cmdpanel').style.gridTemplateColumns = `repeat(${Math.max(base, Math.ceil((this.cmdN || 0) / 3))}, var(--u))`;
+      const rows = this.cmdRows();
+      const base = rows === 2 ? 6 : window.matchMedia('(max-height:520px)').matches ? 5 : 4;
+      $('cmdpanel').style.gridTemplateColumns = `repeat(${Math.max(base, Math.ceil((this.cmdN || 0) / rows))}, var(--u))`;
+    }
+    // The key of the selection (or of the inspected enemy unit) that the user opened the card for (touch, DEC-057).
+    selKey() {
+      const g = this.g;
+      return g ? g.sel.map(u => u.id).join(',') + '|' + (this.inspectU ? this.inspectU.id : '') : '';
     }
     useAbility(k) {
       const g = this.g;
@@ -28654,18 +28693,19 @@ ${sections}
         return;
       }
       el.classList.remove('empty');
+      // touch (DEC-057): the full card shows only for the selection that the user opened
+      el.classList.toggle('open', !!this.selOpenKey && this.selOpenKey === this.selKey());
+      const more = U.isTouch ? '<span class="more"></span>' : '';
       if (u0) {
         el.innerHTML = `<div class="portrait"></div><div class="sinfo"><div class="nm">${esc(u0.d.name)}</div><div class="ty">${esc(this.unitLine(u0))}</div>
-          <div class="bar hp"><i></i></div>${u0.side === 'de' && u0.ammoMax ? '<div class="bar am"><i></i></div>' : ''}<div class="st"></div></div>`;
+          <div class="bar hp"><i></i></div>${u0.side === 'de' && u0.ammoMax ? '<div class="bar am"><i></i></div>' : ''}<div class="st"></div></div>${more}`;
         const ph = el.querySelector('.portrait');
         ph.appendChild(this.portraitCanvas(u0, 200, 130));
         if (sel.length === 0) el.querySelector('.nm').style.color = '#ff9a80';
-        if (U.isTouch && sel.length) {
-        }
         this.updateSel();
         return;
       }
-      el.innerHTML = `<div class="multi"></div>`;
+      el.innerHTML = `<div class="multi"></div>${more}`;
       const box = el.querySelector('.multi');
       sel.slice(0, 30).forEach(u => {
         const d = document.createElement('div');
@@ -29843,7 +29883,7 @@ ${sections}
   addEventListener('appinstalled', function () { ev = null; b.style.display = 'none'; });
   b.addEventListener('click', function () { if (!ev) return; ev.prompt(); ev.userChoice.finally(function () { ev = null; b.style.display = 'none'; }); });
   // an installed app can stay in memory for days: look for a newer build and offer it on the main menu (never in a battle)
-  var BUILD = 'f9126a7d31', upd = null, u = document.getElementById('pwa-update');
+  var BUILD = 'd6d5c143f3', upd = null, u = document.getElementById('pwa-update');
   function check() {
     fetch('version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
       if (v && v.build && v.build !== BUILD) upd = v.build;
