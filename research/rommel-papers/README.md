@@ -5,6 +5,7 @@ This folder holds research material on Erwin Rommel's campaigns. It is kept besi
 | File | What it is |
 |---|---|
 | [`study-notes.md`](study-notes.md) | Study notes on the whole book: structure, timeline, part-by-part summary, Rommel's doctrine (incl. the *Rules of Desert Warfare*), the editors' corrections, critical-reading notes and verified quotations. Line references (`L1234`) point into the full-text file. |
+| [`chronology.md`](chronology.md) | Chronological table of Rommel's operations, 1914–1944, campaign by campaign, with his role in each and source markers (book vs. outside knowledge). |
 | [`the-rommel-papers_fulltext_ocr.txt`](the-rommel-papers_fulltext_ocr.txt) | Full OCR text of the book, about 252,000 words. |
 | [`source-metadata.json`](source-metadata.json) | Internet Archive metadata for the source item and its file list. |
 
